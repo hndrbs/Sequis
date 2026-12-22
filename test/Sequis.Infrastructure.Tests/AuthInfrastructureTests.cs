@@ -28,6 +28,22 @@ public sealed class AuthInfrastructureTests
     }
 
     [Fact]
+    public void Password_service_salts_each_hash_and_never_stores_plain_text()
+    {
+        var user = CreateUser();
+        var passwords = new AspNetPasswordService();
+
+        var first = passwords.Hash(user, "a-strong-password");
+        var second = passwords.Hash(user, "a-strong-password");
+
+        Assert.NotEqual("a-strong-password", first);
+        Assert.NotEqual(first, second);
+        Assert.DoesNotContain("a-strong-password", first);
+        user.PasswordHash = first;
+        Assert.True(passwords.Verify(user, "a-strong-password"));
+    }
+
+    [Fact]
     public void Access_token_is_signed_for_five_minutes()
     {
         var user = CreateUser();
@@ -37,17 +53,7 @@ public sealed class AuthInfrastructureTests
         var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
         var principal = handler.ValidateToken(
             issued.Value,
-            new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = Issuer,
-                ValidateAudience = true,
-                ValidAudience = Audience,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey)),
-                ValidateLifetime = true,
-                ClockSkew = TimeSpan.Zero
-            },
+            CreateValidationParameters(),
             out var validatedToken);
 
         Assert.Equal(user.Id.ToString(), principal.FindFirstValue(JwtRegisteredClaimNames.Sub));
@@ -59,6 +65,72 @@ public sealed class AuthInfrastructureTests
             issued.ExpiresAt.ToUnixTimeSeconds(),
             new DateTimeOffset(validatedToken.ValidTo, TimeSpan.Zero).ToUnixTimeSeconds());
     }
+
+    [Theory]
+    [InlineData("other-issuer", Audience)]
+    [InlineData(Issuer, "other-audience")]
+    public void Access_token_is_rejected_with_wrong_issuer_or_audience(
+        string issuer,
+        string audience)
+    {
+        var token = new JwtTokenService(Issuer, Audience, SigningKey)
+            .CreateAccessToken(CreateUser(), DateTimeOffset.UtcNow);
+        var parameters = CreateValidationParameters();
+        parameters.ValidIssuer = issuer;
+        parameters.ValidAudience = audience;
+        var handler = new JwtSecurityTokenHandler();
+
+        Assert.ThrowsAny<SecurityTokenException>(() =>
+            handler.ValidateToken(token.Value, parameters, out _));
+    }
+
+    [Fact]
+    public void Access_token_is_rejected_when_expired()
+    {
+        var token = new JwtTokenService(Issuer, Audience, SigningKey)
+            .CreateAccessToken(CreateUser(), DateTimeOffset.UtcNow.AddMinutes(-10));
+        var handler = new JwtSecurityTokenHandler();
+
+        Assert.ThrowsAny<SecurityTokenException>(() =>
+            handler.ValidateToken(token.Value, CreateValidationParameters(), out _));
+    }
+
+    [Fact]
+    public void Access_token_is_rejected_when_signature_is_tampered()
+    {
+        var token = new JwtTokenService(Issuer, Audience, SigningKey)
+            .CreateAccessToken(CreateUser(), DateTimeOffset.UtcNow);
+        var parts = token.Value.Split('.');
+        var signature = parts[2];
+        parts[2] = (signature[0] == 'A' ? "B" : "A") + signature[1..];
+        var handler = new JwtSecurityTokenHandler();
+
+        Assert.ThrowsAny<SecurityTokenException>(() =>
+            handler.ValidateToken(string.Join('.', parts), CreateValidationParameters(), out _));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("too-short")]
+    public void Jwt_token_service_rejects_missing_or_short_signing_keys(string signingKey)
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            new JwtTokenService(Issuer, Audience, signingKey));
+    }
+
+    private static TokenValidationParameters CreateValidationParameters() =>
+        new()
+        {
+            ValidateIssuer = true,
+            ValidIssuer = Issuer,
+            ValidateAudience = true,
+            ValidAudience = Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero
+        };
 
     [Fact]
     public void Refresh_token_is_random_and_only_its_hash_is_stored()

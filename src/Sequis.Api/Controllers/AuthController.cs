@@ -1,19 +1,19 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Sequis.Api.Contracts;
 using Sequis.Application.Dto;
-using Sequis.Application.Exceptions;
 using Sequis.Application.Interfaces;
 
 namespace Sequis.Api.Controllers;
 
 /// <summary>Handles account registration and token lifecycle requests.</summary>
 [ApiController]
+[AllowAnonymous]
 [Route("api/auth")]
 [EnableRateLimiting("auth")]
 public sealed class AuthController(IAuthService authService) : ControllerBase
 {
-    private readonly IAuthService _authService = authService;
 
     /// <summary>Registers a new account.</summary>
     [HttpPost("register")]
@@ -21,20 +21,13 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
         RegisterRequest request,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var registeredUser = await _authService.RegisterAsync(
-                request.UserName,
-                request.Password,
-                cancellationToken);
-            return StatusCode(
-                StatusCodes.Status201Created,
-                ApiResponse<RegisteredUser>.Success(registeredUser));
-        }
-        catch (DuplicateUserNameException)
-        {
-            return Conflict(Error("userName", "An account with that user name already exists."));
-        }
+        var registeredUser = await authService.RegisterAsync(
+            request.UserName,
+            request.Password,
+            cancellationToken);
+        return StatusCode(
+            StatusCodes.Status201Created,
+            ApiResponse<RegisteredUser>.Success(registeredUser));
     }
 
     /// <summary>Authenticates a user and issues a token pair.</summary>
@@ -43,18 +36,11 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
         LoginRequest request,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var tokens = await _authService.LoginAsync(
-                request.UserName,
-                request.Password,
-                cancellationToken);
-            return Ok(ApiResponse<AuthTokens>.Success(tokens));
-        }
-        catch (InvalidCredentialsException)
-        {
-            return Unauthorized(Error("credentials", "The user name or password is incorrect."));
-        }
+        var tokens = await authService.LoginAsync(
+            request.UserName,
+            request.Password,
+            cancellationToken);
+        return Ok(ApiResponse<AuthTokens>.Success(tokens));
     }
 
     /// <summary>Rotates a refresh token and issues a new access token.</summary>
@@ -63,15 +49,8 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
         RefreshTokenRequest request,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var tokens = await _authService.RefreshAsync(request.RefreshToken, cancellationToken);
-            return Ok(ApiResponse<AuthTokens>.Success(tokens));
-        }
-        catch (InvalidRefreshTokenException)
-        {
-            return Unauthorized(Error("refreshToken", "The refresh token is invalid or expired."));
-        }
+        var tokens = await authService.RefreshAsync(request.RefreshToken, cancellationToken);
+        return Ok(ApiResponse<AuthTokens>.Success(tokens));
     }
 
     /// <summary>Revokes a refresh token and signs the user out.</summary>
@@ -80,10 +59,7 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
         LogoutRequest request,
         CancellationToken cancellationToken)
     {
-        await _authService.LogoutAsync(request.RefreshToken, cancellationToken);
+        await authService.LogoutAsync(request.RefreshToken, cancellationToken);
         return NoContent();
     }
-
-    private static ApiResponse<object?> Error(string key, string message) =>
-        ApiResponse<object?>.Failure([new ApiMessage(key, [message])]);
 }

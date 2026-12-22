@@ -4,8 +4,11 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
-    # Share the host network for local host PostgreSQL; override POSTGRES_HOST for a remote database.
     network_mode: host
+    # Match the host user so the bind-mounted logs directory is writable.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    volumes:
+      - ./logs:/app/logs
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:${API_PORT:-5051}
@@ -21,3 +24,4 @@ services:
       RateLimiting__User__PermitLimit: ${RateLimiting__User__PermitLimit:-60}
       RateLimiting__User__WindowSeconds: ${RateLimiting__User__WindowSeconds:-60}
       Cors__AllowedOrigins: ${Cors__AllowedOrigins:-*}
+      Serilog__WriteTo__1__Args__path: /app/logs/sequis-.log

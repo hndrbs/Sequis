@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Serilog;
 using Sequis.Api.Extensions;
 using Sequis.Application;
 using Sequis.Infrastructure;
@@ -7,6 +8,11 @@ using Sequis.Infrastructure.Persistence;
 DotNetEnv.Env.NoClobber().TraversePath().Load();
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context, services, configuration) => configuration
+    .ReadFrom.Configuration(context.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext());
 
 builder.Services
     .AddApiServices(builder.Configuration)
@@ -22,6 +28,12 @@ if (builder.Configuration.GetValue("Database:MigrateOnStartup", false))
     await dbContext.Database.MigrateAsync();
 }
 
-app.UseApiPipeline();
-
-app.Run();
+try
+{
+    app.UseApiPipeline();
+    app.Run();
+}
+finally
+{
+    Log.CloseAndFlush();
+}

@@ -18,7 +18,7 @@ public sealed class AuthInfrastructureTests
     public void Password_service_hashes_and_verifies_passwords()
     {
         var user = CreateUser();
-        var passwords = new AspNetPasswordService();
+        var passwords = new PasswordService();
 
         user.PasswordHash = passwords.Hash(user, "a-strong-password");
 
@@ -31,7 +31,7 @@ public sealed class AuthInfrastructureTests
     public void Password_service_salts_each_hash_and_never_stores_plain_text()
     {
         var user = CreateUser();
-        var passwords = new AspNetPasswordService();
+        var passwords = new PasswordService();
 
         var first = passwords.Hash(user, "a-strong-password");
         var second = passwords.Hash(user, "a-strong-password");

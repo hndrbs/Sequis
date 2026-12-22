@@ -21,16 +21,6 @@ public sealed class JwtTokenService : ITokenService
     private readonly TimeSpan _accessTokenLifetime;
     private readonly TimeSpan _refreshTokenLifetime;
 
-    public JwtTokenService(JwtOptions options)
-        : this(
-            options.Issuer,
-            options.Audience,
-            options.SigningKey,
-            TimeSpan.FromMinutes(options.AccessTokenMinutes),
-            TimeSpan.FromDays(options.RefreshTokenDays))
-    {
-    }
-
     public JwtTokenService(
         string issuer,
         string audience,

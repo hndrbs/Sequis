@@ -58,7 +58,7 @@ public static class ServiceCollectionExtensions
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
         services.AddApiCors(configuration);
-        services.AddApiAuthentication();
+        services.AddApiAuthentication(configuration);
         services.AddApiRateLimiting(configuration);
         services.AddSwagger();
 

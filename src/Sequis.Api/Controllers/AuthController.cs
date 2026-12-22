@@ -9,13 +9,13 @@ namespace Sequis.Api.Controllers;
 
 /// <summary>Handles account registration and token lifecycle requests.</summary>
 [ApiController]
-[AllowAnonymous]
 [Route("api/auth")]
 [EnableRateLimiting("auth")]
 public sealed class AuthController(IAuthService authService) : ControllerBase
 {
 
     /// <summary>Registers a new account.</summary>
+    [AllowAnonymous]
     [HttpPost("register")]
     public async Task<ActionResult<ApiResponse<RegisteredUser>>> Register(
         RegisterRequest request,
@@ -31,6 +31,7 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
     }
 
     /// <summary>Authenticates a user and issues a token pair.</summary>
+    [AllowAnonymous]
     [HttpPost("login")]
     public async Task<ActionResult<ApiResponse<AuthTokens>>> Login(
         LoginRequest request,

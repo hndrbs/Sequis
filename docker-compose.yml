@@ -1,5 +1,6 @@
 services:
   api:
+    image: ${API_IMAGE:-sequis-api:latest}
     build:
       context: .
       dockerfile: Dockerfile

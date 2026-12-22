@@ -63,8 +63,8 @@ namespace Sequis.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_application_images");
 
-                    b.HasIndex("ApplicationId")
-                        .HasDatabaseName("ix_application_images_application_id");
+                    b.HasIndex("ApplicationId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_application_images_application_id_created_at_id");
 
                     b.ToTable("application_images", (string)null);
                 });
@@ -130,6 +130,14 @@ namespace Sequis.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_insurance_applications_application_number");
 
+                    b.HasIndex("CreatedAt", "Id")
+                        .HasDatabaseName("ix_insurance_applications_active_created_at_id")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("Status", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_insurance_applications_active_status_created_at_id")
+                        .HasFilter("is_deleted = false");
+
                     b.ToTable("insurance_applications", (string)null);
                 });
 
@@ -169,8 +177,8 @@ namespace Sequis.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_refresh_tokens_token_hash");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_refresh_tokens_user_id");
+                    b.HasIndex("UserId", "RevokedAt")
+                        .HasDatabaseName("ix_refresh_tokens_user_id_revoked_at");
 
                     b.ToTable("refresh_tokens", (string)null);
                 });

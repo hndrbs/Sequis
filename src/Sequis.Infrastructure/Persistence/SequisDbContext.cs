@@ -19,6 +19,7 @@ public class SequisDbContext(DbContextOptions<SequisDbContext> options) : DbCont
                 .IsRequired();
             user.HasIndex(item => item.UserName)
                 .IsUnique();
+            // Functional index on lower(user_name) is created in the AddQueryIndexes migration.
         });
 
         modelBuilder.Entity<InsuranceApplication>(insuranceApplication =>
@@ -37,7 +38,12 @@ public class SequisDbContext(DbContextOptions<SequisDbContext> options) : DbCont
             insuranceApplication.Property(application => application.Premium)
                 .HasPrecision(18, 2)
                 .IsRequired();
-        
+            insuranceApplication.HasIndex(application => new { application.CreatedAt, application.Id })
+                .HasFilter("is_deleted = false")
+                .HasDatabaseName("ix_insurance_applications_active_created_at_id");
+            insuranceApplication.HasIndex(application => new { application.Status, application.CreatedAt, application.Id })
+                .HasFilter("is_deleted = false")
+                .HasDatabaseName("ix_insurance_applications_active_status_created_at_id");
         });
 
         modelBuilder.Entity<ApplicationImage>(image =>
@@ -46,6 +52,8 @@ public class SequisDbContext(DbContextOptions<SequisDbContext> options) : DbCont
                 .IsRequired();
             image.Property(item => item.Content)
                 .IsRequired();
+            image.HasIndex(item => new { item.ApplicationId, item.CreatedAt, item.Id })
+                .HasDatabaseName("ix_application_images_application_id_created_at_id");
             image.HasOne(item => item.Application)
                 .WithMany()
                 .HasForeignKey(item => item.ApplicationId);
@@ -58,6 +66,8 @@ public class SequisDbContext(DbContextOptions<SequisDbContext> options) : DbCont
                 .IsRequired();
             refreshToken.HasIndex(token => token.TokenHash)
                 .IsUnique();
+            refreshToken.HasIndex(token => new { token.UserId, token.RevokedAt })
+                .HasDatabaseName("ix_refresh_tokens_user_id_revoked_at");
             refreshToken.HasOne(token => token.User)
                 .WithMany()
                 .HasForeignKey(token => token.UserId)

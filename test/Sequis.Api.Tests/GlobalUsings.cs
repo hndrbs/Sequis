@@ -1,0 +1,14 @@
+global using Xunit;
+global using System.Threading.Tasks;
+global using FluentValidation;
+global using Microsoft.AspNetCore.Http;
+global using Microsoft.AspNetCore.Mvc;
+global using Microsoft.AspNetCore.Mvc.Abstractions;
+global using Microsoft.AspNetCore.Mvc.Filters;
+global using Microsoft.AspNetCore.Routing;
+global using Microsoft.Extensions.DependencyInjection;
+global using Sequis.Api.Contracts;
+global using Sequis.Api.Filters;
+global using Sequis.Application.Dto;
+global using Sequis.Application.Validators;
+global using System.Collections.Generic;

@@ -13,6 +13,7 @@ using FluentValidation;
 using Sequis.Api.Extensions;
 using Sequis.Api.Filters;
 using Sequis.Api.Security;
+using Sequis.Application.Dto;
 using Sequis.Application.Interfaces;
 using Sequis.Application.Services;
 using Sequis.Application.Validators;
@@ -84,6 +85,50 @@ var accessTokenMinutes = builder.Configuration.GetValue(
 var refreshTokenDays = builder.Configuration.GetValue(
     "Jwt:RefreshTokenDays",
     JwtTokenService.DefaultRefreshTokenDays);
+var maxImageSizeBytes = builder.Configuration.GetValue(
+    "Uploads:ImageMaxFileSizeBytes",
+    ApplicationImageService.DefaultMaxImageSizeBytes);
+var paginationOptions = new PaginationOptions
+{
+    DefaultPageSize = builder.Configuration.GetValue(
+        "Pagination:DefaultPageSize",
+        PaginationOptions.DefaultSize),
+    MaxPageSize = builder.Configuration.GetValue(
+        "Pagination:MaxPageSize",
+        PaginationOptions.MaxSize)
+};
+var authRateLimitPermitLimit = builder.Configuration.GetValue(
+    "RateLimiting:Auth:PermitLimit",
+    10);
+var authRateLimitWindowSeconds = builder.Configuration.GetValue(
+    "RateLimiting:Auth:WindowSeconds",
+    60);
+var userRateLimitPermitLimit = builder.Configuration.GetValue(
+    "RateLimiting:User:PermitLimit",
+    60);
+var userRateLimitWindowSeconds = builder.Configuration.GetValue(
+    "RateLimiting:User:WindowSeconds",
+    60);
+
+if (maxImageSizeBytes <= 0)
+{
+    throw new InvalidOperationException("Image upload settings are invalid.");
+}
+
+if (paginationOptions.DefaultPageSize <= 0
+    || paginationOptions.MaxPageSize <= 0
+    || paginationOptions.DefaultPageSize > paginationOptions.MaxPageSize)
+{
+    throw new InvalidOperationException("Pagination settings are invalid.");
+}
+
+if (authRateLimitPermitLimit <= 0
+    || authRateLimitWindowSeconds <= 0
+    || userRateLimitPermitLimit <= 0
+    || userRateLimitWindowSeconds <= 0)
+{
+    throw new InvalidOperationException("Rate limiting settings are invalid.");
+}
 
 builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddSingleton<ITokenService>(
@@ -94,8 +139,14 @@ builder.Services.AddSingleton<ITokenService>(
         TimeSpan.FromMinutes(accessTokenMinutes),
         TimeSpan.FromDays(refreshTokenDays)));
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddSingleton(paginationOptions);
 builder.Services.AddScoped<IApplicationService, ApplicationService>();
-builder.Services.AddScoped<IApplicationImageService, ApplicationImageService>();
+builder.Services.AddScoped<IApplicationImageService>(provider =>
+    new ApplicationImageService(
+        provider.GetRequiredService<IApplicationRepository>(),
+        provider.GetRequiredService<IApplicationImageRepository>(),
+        provider.GetRequiredService<TimeProvider>(),
+        maxImageSizeBytes));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -134,8 +185,8 @@ builder.Services.AddRateLimiter(options =>
             $"user:{userId}",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 60,
-                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = userRateLimitPermitLimit,
+                Window = TimeSpan.FromSeconds(userRateLimitWindowSeconds),
                 QueueLimit = 0,
                 AutoReplenishment = true
             });
@@ -145,8 +196,8 @@ builder.Services.AddRateLimiter(options =>
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
-                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = authRateLimitPermitLimit,
+                Window = TimeSpan.FromSeconds(authRateLimitWindowSeconds),
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));

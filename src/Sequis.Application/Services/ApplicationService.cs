@@ -7,8 +7,11 @@ namespace Sequis.Application.Services;
 
 public sealed class ApplicationService(
     IApplicationRepository repository,
-    TimeProvider timeProvider) : IApplicationService
+    TimeProvider timeProvider,
+    PaginationOptions? paginationOptions = null) : IApplicationService
 {
+    private readonly PaginationOptions _paginationOptions = paginationOptions ?? new PaginationOptions();
+
     public async Task<InsuranceApplicationDto> CreateAsync(
         CreateInsuranceApplicationRequest request,
         Guid createdBy,
@@ -42,7 +45,7 @@ public sealed class ApplicationService(
         CancellationToken cancellationToken)
     {
         var page = query.Page;
-        var pageSize = query.GetPageSize();
+        var pageSize = query.GetPageSize(_paginationOptions.DefaultPageSize);
         var sortDescending = query.Sort == ApplicationSort.CreatedAtDesc;
         var sort = sortDescending
             ? "createdAt desc"

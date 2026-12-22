@@ -92,13 +92,10 @@ public sealed class ApplicationImageServiceTests
     [Fact]
     public async Task UploadImageAsync_rejects_image_exceeding_maximum_size()
     {
-        var fixture = new ImageFixture();
+        var fixture = new ImageFixture(maxImageSizeBytes: 4);
         var application = CreateStoredApplication();
         fixture.ApplicationRepository.Applications.Add(application);
-        var content = new byte[5 * 1024 * 1024 + 1];
-        content[0] = 0xFF;
-        content[1] = 0xD8;
-        content[2] = 0xFF;
+        byte[] content = [0xFF, 0xD8, 0xFF, 0xE0, 0x00];
 
         await Assert.ThrowsAsync<ImageTooLargeException>(() =>
             fixture.Service.UploadImageAsync(
@@ -289,12 +286,14 @@ public sealed class ApplicationImageServiceTests
         public InMemoryApplicationImageRepository ImageRepository { get; } = new();
         public ApplicationImageService Service { get; }
 
-        public ImageFixture()
+        public ImageFixture(
+            long maxImageSizeBytes = ApplicationImageService.DefaultMaxImageSizeBytes)
         {
             Service = new ApplicationImageService(
                 ApplicationRepository,
                 ImageRepository,
-                new FixedTimeProvider(Now));
+                new FixedTimeProvider(Now),
+                maxImageSizeBytes);
         }
     }
 

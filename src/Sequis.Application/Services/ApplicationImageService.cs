@@ -53,10 +53,7 @@ public sealed class ApplicationImageService(
         _ = await applicationRepository.FindByIdAsync(applicationId, cancellationToken)
             ?? throw new ApplicationNotFoundException();
 
-        var images = await imageRepository.GetByApplicationIdAsync(
-            applicationId,
-            cancellationToken);
-        return images.Select(ToDto).ToArray();
+        return await imageRepository.GetByApplicationIdAsync(applicationId, cancellationToken);
     }
 
     public async Task<ApplicationImageContentDto> GetImageAsync(
@@ -78,9 +75,10 @@ public sealed class ApplicationImageService(
         Guid imageId,
         CancellationToken cancellationToken)
     {
-        var image = await imageRepository.FindByIdAsync(imageId, cancellationToken)
-            ?? throw new ApplicationImageNotFoundException();
-        await imageRepository.DeleteAsync(image, cancellationToken);
+        if (!await imageRepository.DeleteAsync(imageId, cancellationToken))
+        {
+            throw new ApplicationImageNotFoundException();
+        }
     }
 
     private static ApplicationImageDto ToDto(ApplicationImage image) =>

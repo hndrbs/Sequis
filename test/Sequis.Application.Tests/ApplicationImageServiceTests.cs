@@ -347,14 +347,21 @@ public sealed class ApplicationImageServiceTests
             return Task.CompletedTask;
         }
 
-        public Task<IReadOnlyList<ApplicationImage>> GetByApplicationIdAsync(
+        public Task<IReadOnlyList<ApplicationImageDto>> GetByApplicationIdAsync(
             Guid applicationId,
             CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<ApplicationImage>>(
+            Task.FromResult<IReadOnlyList<ApplicationImageDto>>(
                 Images
                     .Where(image => image.ApplicationId == applicationId)
                     .OrderBy(image => image.CreatedAt)
                     .ThenBy(image => image.Id)
+                    .Select(image => new ApplicationImageDto(
+                        image.Id,
+                        image.ApplicationId,
+                        image.FileName,
+                        image.ContentType,
+                        image.FileSize,
+                        image.CreatedAt.ToUniversalTime()))
                     .ToArray());
 
         public Task<ApplicationImage?> FindByIdAsync(
@@ -362,12 +369,18 @@ public sealed class ApplicationImageServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult(Images.SingleOrDefault(image => image.Id == imageId));
 
-        public Task DeleteAsync(
-            ApplicationImage image,
+        public Task<bool> DeleteAsync(
+            Guid imageId,
             CancellationToken cancellationToken)
         {
+            var image = Images.SingleOrDefault(item => item.Id == imageId);
+            if (image is null)
+            {
+                return Task.FromResult(false);
+            }
+
             Images.Remove(image);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 }

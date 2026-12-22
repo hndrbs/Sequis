@@ -79,9 +79,10 @@ public sealed class EfApplicationRepository(SequisDbContext context) : IApplicat
         var totalCount = await query.CountAsync(cancellationToken);
         var ordered = sortDescending
             ? query.OrderByDescending(application => application.CreatedAt)
-            : query.OrderBy(application => application.CreatedAt);
+                .ThenByDescending(application => application.Id)
+            : query.OrderBy(application => application.CreatedAt)
+                .ThenBy(application => application.Id);
         var items = await ordered
-            .ThenBy(application => application.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
@@ -92,17 +93,17 @@ public sealed class EfApplicationRepository(SequisDbContext context) : IApplicat
     public async Task<ApplicationSummaryDto> GetSummaryAsync(
         CancellationToken cancellationToken)
     {
-        var summary = await context.InsuranceApplications
+        var counts = await context.InsuranceApplications
             .AsNoTracking()
             .Where(application => !application.IsDeleted)
-            .GroupBy(_ => 1)
-            .Select(group => new ApplicationSummaryDto(
-                group.Count(),
-                group.Count(application => application.Status == ApplicationStatus.Approved),
-                group.Count(application => application.Status == ApplicationStatus.Submitted),
-                group.Count(application => application.Status == ApplicationStatus.Rejected)))
-            .FirstOrDefaultAsync(cancellationToken);
+            .GroupBy(application => application.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(item => item.Status, item => item.Count, cancellationToken);
 
-        return summary ?? new ApplicationSummaryDto(0, 0, 0, 0);
+        return new ApplicationSummaryDto(
+            counts.Values.Sum(),
+            counts.GetValueOrDefault(ApplicationStatus.Approved),
+            counts.GetValueOrDefault(ApplicationStatus.Submitted),
+            counts.GetValueOrDefault(ApplicationStatus.Rejected));
     }
 }

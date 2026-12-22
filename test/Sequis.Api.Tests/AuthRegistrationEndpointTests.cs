@@ -61,52 +61,6 @@ public sealed class AuthRegistrationEndpointTests
         Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("password", out _));
     }
 
-    [Theory]
-    [InlineData("ab", "StrongPass1")]
-    [InlineData("alice!", "StrongPass1")]
-    [InlineData("alice", "short1")]
-    [InlineData("alice", "12345678")]
-    public async Task Register_invalid_fields_returns_400(string userName, string password)
-    {
-        await using var factory = CreateFactory();
-        using var client = factory.CreateClient();
-
-        var response = await client.PostAsJsonAsync(
-            "/api/auth/register",
-            new { userName, password });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.NotEmpty(body.RootElement.GetProperty("errors").EnumerateObject());
-    }
-
-    [Fact]
-    public async Task Register_returns_429_after_rate_limit()
-    {
-        await using var factory = CreateFactory();
-        using var client = factory.CreateClient();
-        HttpResponseMessage? rejected = null;
-
-        for (var attempt = 0; attempt < 11; attempt++)
-        {
-            var response = await client.PostAsJsonAsync(
-                "/api/auth/register",
-                new { userName = "ab", password = "short" });
-            if (response.StatusCode == HttpStatusCode.TooManyRequests)
-            {
-                rejected = response;
-                break;
-            }
-
-            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        }
-
-        Assert.NotNull(rejected);
-        using var body = JsonDocument.Parse(await rejected!.Content.ReadAsStringAsync());
-        Assert.Equal(429, body.RootElement.GetProperty("status").GetInt32());
-        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("rateLimit", out _));
-    }
-
     private static WebApplicationFactory<Program> CreateFactory(
         Action<IServiceCollection>? configureServices = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>

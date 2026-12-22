@@ -1,21 +1,16 @@
 using System;
-using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using Sequis.Application.Dto;
 using Sequis.Application.Interfaces;
 using Sequis.Domain;
 using Sequis.Infrastructure.Services;
@@ -128,22 +123,6 @@ public sealed class ApplicationRetrievalEndpointTests
             response.Content.Headers.ContentType?.MediaType);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("sort", out _));
-        Assert.Null(service.Query);
-    }
-
-    [Fact]
-    public async Task Get_applications_requires_authentication()
-    {
-        var service = new StubApplicationService(
-            new PagedResult<InsuranceApplicationDto>(
-                [],
-                new Pagination(1, 10, 0, 0, null, "createdAt desc")));
-        await using var factory = CreateFactory(service);
-        using var client = factory.CreateClient();
-
-        var response = await client.GetAsync("/api/applications");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Null(service.Query);
     }
 

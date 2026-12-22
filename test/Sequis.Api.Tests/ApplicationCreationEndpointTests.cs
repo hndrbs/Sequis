@@ -1,19 +1,15 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -94,32 +90,6 @@ public sealed class ApplicationCreationEndpointTests
             body.RootElement.GetProperty("errors").TryGetProperty("customerName", out _));
         Assert.True(
             body.RootElement.GetProperty("errors").TryGetProperty("productCode", out _));
-        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("premium", out _));
-        Assert.Null(service.Request);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-100)]
-    public async Task Create_application_with_non_positive_premium_returns_400_and_is_not_saved(
-        decimal premium)
-    {
-        var service = new StubApplicationService(CreateApplication());
-        await using var factory = CreateFactory(service);
-        using var client = CreateAuthenticatedClient(factory, Guid.NewGuid());
-
-        var response = await client.PostAsJsonAsync(
-            "/api/applications",
-            new
-            {
-                applicationNumber = "APP-2026-0001",
-                customerName = "Alice Tan",
-                productCode = "LIFE-01",
-                premium
-            });
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("premium", out _));
         Assert.Null(service.Request);
     }

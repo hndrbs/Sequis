@@ -22,7 +22,8 @@ public sealed class ApiExceptionFilterTests
         { new ImageTooLargeException(), 413, "file" },
         { new DuplicateUserNameException(), 409, "userName" },
         { new InvalidCredentialsException(), 401, "credentials" },
-        { new InvalidRefreshTokenException(), 401, "refreshToken" }
+        { new InvalidRefreshTokenException(), 401, "refreshToken" },
+        { new UnauthorizedAccessException(), 401, "user" }
     };
 
     [Theory]

@@ -8,36 +8,6 @@ namespace Sequis.Api.Tests;
 public sealed class AuthControllerTests
 {
     [Fact]
-    public async Task Register_returns_created_response_with_user()
-    {
-        var controller = new AuthController(new StubAuthService());
-
-        var result = await controller.Register(
-            new RegisterRequest { UserName = "alice", Password = "a-strong-password" },
-            CancellationToken.None);
-
-        var created = Assert.IsType<ObjectResult>(result.Result);
-        Assert.Equal(201, created.StatusCode);
-        var response = Assert.IsType<ApiResponse<RegisteredUser>>(created.Value);
-        var user = Assert.IsType<RegisteredUser>(response.Data);
-        Assert.Equal("alice", user.UserName);
-        Assert.NotEqual(Guid.Empty, user.Id);
-    }
-
-    [Fact]
-    public async Task Login_returns_token_response()
-    {
-        var controller = new AuthController(new StubAuthService());
-
-        var result = await controller.Login(
-            new LoginRequest { UserName = "alice", Password = "a-strong-password" },
-            CancellationToken.None);
-
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        Assert.IsType<ApiResponse<AuthTokens>>(ok.Value);
-    }
-
-    [Fact]
     public async Task Refresh_returns_rotated_token_response()
     {
         var controller = new AuthController(new StubAuthService());

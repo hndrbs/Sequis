@@ -42,14 +42,9 @@ public sealed class ApplicationsController(
         CreateInsuranceApplicationRequest request,
         CancellationToken cancellationToken)
     {
-        if (!User.TryGetUserId(out var userId))
-        {
-            return Unauthorized();
-        }
-
         var application = await applicationService.CreateAsync(
             request,
-            userId,
+            User.GetUserId(),
             cancellationToken);
         return StatusCode(
             StatusCodes.Status201Created,
@@ -63,15 +58,10 @@ public sealed class ApplicationsController(
         UpdateInsuranceApplicationRequest request,
         CancellationToken cancellationToken)
     {
-        if (!User.TryGetUserId(out var userId))
-        {
-            return Unauthorized();
-        }
-
         var application = await applicationService.UpdateAsync(
             id,
             request,
-            userId,
+            User.GetUserId(),
             cancellationToken);
         return Ok(ApiResponse<InsuranceApplicationDto>.Success(application));
     }
@@ -82,12 +72,7 @@ public sealed class ApplicationsController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        if (!User.TryGetUserId(out var userId))
-        {
-            return Unauthorized();
-        }
-
-        await applicationService.DeleteAsync(id, userId, cancellationToken);
+        await applicationService.DeleteAsync(id, User.GetUserId(), cancellationToken);
         return NoContent();
     }
 
@@ -108,11 +93,6 @@ public sealed class ApplicationsController(
         IFormFile file,
         CancellationToken cancellationToken)
     {
-        if (!User.TryGetUserId(out var userId))
-        {
-            return Unauthorized();
-        }
-
         if (file is null || file.Length == 0)
         {
             throw new UnsupportedImageFormatException(
@@ -128,7 +108,7 @@ public sealed class ApplicationsController(
                 FileName = Path.GetFileName(file.FileName),
                 Content = memoryStream.ToArray()
             },
-            userId,
+            User.GetUserId(),
             cancellationToken);
         return StatusCode(
             StatusCodes.Status201Created,

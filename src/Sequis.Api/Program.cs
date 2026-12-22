@@ -117,6 +117,7 @@ builder.Services.AddAuthorization(options =>
 {
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
+        .RequireAssertion(context => context.User.TryGetUserId(out _))
         .Build();
 });
 builder.Services.AddRateLimiter(options =>

@@ -82,6 +82,11 @@ public sealed class ApiExceptionFilter : IExceptionFilter
                 "refreshToken",
                 "Unauthorized",
                 "https://tools.ietf.org/html/rfc9110#section-15.5.2"),
+            UnauthorizedAccessException => (
+                StatusCodes.Status401Unauthorized,
+                "user",
+                "Unauthorized",
+                "https://tools.ietf.org/html/rfc9110#section-15.5.2"),
             _ => null
         };
 }

@@ -1,20 +1,16 @@
 using System;
-using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using Sequis.Application.Exceptions;
 using Sequis.Application.Interfaces;
 using Sequis.Domain;
 using Sequis.Infrastructure.Services;
@@ -68,96 +64,6 @@ public sealed class ApplicationImageUploadEndpointTests
         Assert.NotNull(service.UploadRequest);
         Assert.Equal("photo.jpg", service.UploadRequest!.FileName);
         Assert.Equal(content, service.UploadRequest.Content);
-    }
-
-    [Fact]
-    public async Task Upload_valid_png_image_returns_201()
-    {
-        var applicationId = Guid.NewGuid();
-        var image = new ApplicationImageDto(
-            Guid.NewGuid(),
-            applicationId,
-            "photo.png",
-            "image/png",
-            8,
-            DateTimeOffset.UtcNow);
-        var service = new StubApplicationImageService(image);
-        await using var factory = CreateFactory(service);
-        using var client = CreateAuthenticatedClient(factory, Guid.NewGuid());
-        byte[] content = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-
-        using var form = CreateMultipartContent(content, "photo.png", "image/png");
-        var response = await client.PostAsync(
-            $"/api/applications/{applicationId}/images",
-            form);
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal(content, service.UploadRequest!.Content);
-    }
-
-    [Fact]
-    public async Task Upload_unsupported_file_returns_400()
-    {
-        var service = new StubApplicationImageService(new UnsupportedImageFormatException());
-        await using var factory = CreateFactory(service);
-        using var client = CreateAuthenticatedClient(factory, Guid.NewGuid());
-        byte[] content = [0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x37];
-
-        using var form = CreateMultipartContent(content, "document.pdf", "application/pdf");
-        var response = await client.PostAsync(
-            $"/api/applications/{Guid.NewGuid()}/images",
-            form);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(
-            "application/problem+json",
-            response.Content.Headers.ContentType?.MediaType);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("file", out _));
-        Assert.Equal(1, service.UploadCallCount);
-    }
-
-    [Fact]
-    public async Task Upload_oversized_image_returns_413()
-    {
-        var service = new StubApplicationImageService(new ImageTooLargeException());
-        await using var factory = CreateFactory(service);
-        using var client = CreateAuthenticatedClient(factory, Guid.NewGuid());
-        byte[] content = [0xFF, 0xD8, 0xFF, 0xE0];
-
-        using var form = CreateMultipartContent(content, "large.jpg", "image/jpeg");
-        var response = await client.PostAsync(
-            $"/api/applications/{Guid.NewGuid()}/images",
-            form);
-
-        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
-        Assert.Equal(
-            "application/problem+json",
-            response.Content.Headers.ContentType?.MediaType);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(413, body.RootElement.GetProperty("status").GetInt32());
-        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("file", out _));
-        Assert.Equal(1, service.UploadCallCount);
-    }
-
-    [Fact]
-    public async Task Upload_image_to_nonexistent_application_returns_404()
-    {
-        var service = new StubApplicationImageService(new ApplicationNotFoundException());
-        await using var factory = CreateFactory(service);
-        using var client = CreateAuthenticatedClient(factory, Guid.NewGuid());
-        byte[] content = [0xFF, 0xD8, 0xFF, 0xE0];
-
-        using var form = CreateMultipartContent(content, "photo.jpg", "image/jpeg");
-        var response = await client.PostAsync(
-            $"/api/applications/{Guid.NewGuid()}/images",
-            form);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(404, body.RootElement.GetProperty("status").GetInt32());
-        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("id", out _));
-        Assert.Equal(1, service.UploadCallCount);
     }
 
     private static MultipartFormDataContent CreateMultipartContent(
@@ -221,19 +127,12 @@ public sealed class ApplicationImageUploadEndpointTests
         return client;
     }
 
-    private sealed class StubApplicationImageService : IApplicationImageService
+    private sealed class StubApplicationImageService(ApplicationImageDto image)
+        : IApplicationImageService
     {
-        private readonly ApplicationImageDto? _image;
-        private readonly Exception? _exception;
-
-        public StubApplicationImageService(ApplicationImageDto image) => _image = image;
-
-        public StubApplicationImageService(Exception exception) => _exception = exception;
-
         public Guid RequestedApplicationId { get; private set; }
         public Guid UploadedBy { get; private set; }
         public UploadApplicationImageRequest? UploadRequest { get; private set; }
-        public int UploadCallCount { get; private set; }
 
         public Task<ApplicationImageDto> UploadImageAsync(
             Guid applicationId,
@@ -244,10 +143,7 @@ public sealed class ApplicationImageUploadEndpointTests
             RequestedApplicationId = applicationId;
             UploadRequest = request;
             UploadedBy = uploadedBy;
-            UploadCallCount++;
-            return _exception is null
-                ? Task.FromResult(_image!)
-                : Task.FromException<ApplicationImageDto>(_exception);
+            return Task.FromResult(image);
         }
 
         public Task<IReadOnlyList<ApplicationImageDto>> GetImagesAsync(

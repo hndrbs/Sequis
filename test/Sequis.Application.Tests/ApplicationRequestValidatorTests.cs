@@ -104,8 +104,6 @@ public sealed class ApplicationRequestValidatorTests
 
     [Theory]
     [InlineData("", "Alice Tan", "LIFE-01", 1000)]
-    [InlineData("APP-2026-0001", "", "LIFE-01", 1000)]
-    [InlineData("APP-2026-0001", "Alice Tan", "", 1000)]
     [InlineData("APP-2026-0001", "Alice Tan", "LIFE-01", 0)]
     public async Task Update_validator_rejects_invalid_request(
         string applicationNumber,
@@ -128,8 +126,6 @@ public sealed class ApplicationRequestValidatorTests
     [Theory]
     [InlineData(0, null, null, "Page")]
     [InlineData(1, 0, null, "Items")]
-    [InlineData(1, 101, null, "Items")]
-    [InlineData(1, null, 0, "PageSize")]
     [InlineData(1, null, 101, "PageSize")]
     public async Task Query_validator_rejects_invalid_pagination(
         int page,

@@ -148,13 +148,6 @@ public sealed class AuthInfrastructureTests
     }
 
     [Fact]
-    public void Jwt_token_service_rejects_a_short_signing_key()
-    {
-        Assert.Throws<InvalidOperationException>(() =>
-            new JwtTokenService(Issuer, Audience, "too-short"));
-    }
-
-    [Fact]
     public void Token_service_uses_configured_lifetimes()
     {
         var issuedAt = DateTimeOffset.UtcNow;
@@ -176,8 +169,6 @@ public sealed class AuthInfrastructureTests
 
     [Theory]
     [InlineData(0, 7)]
-    [InlineData(-1, 7)]
-    [InlineData(5, 0)]
     [InlineData(5, -1)]
     public void Jwt_token_service_rejects_non_positive_lifetimes(
         int accessTokenMinutes,

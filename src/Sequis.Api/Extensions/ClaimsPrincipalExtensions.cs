@@ -10,4 +10,9 @@ public static class ClaimsPrincipalExtensions
             ?? principal.FindFirstValue("sub");
         return Guid.TryParse(identifier, out userId);
     }
+
+    public static Guid GetUserId(this ClaimsPrincipal principal) =>
+        principal.TryGetUserId(out var userId)
+            ? userId
+            : throw new UnauthorizedAccessException("The user identifier claim is missing.");
 }

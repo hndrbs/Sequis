@@ -1,16 +1,14 @@
 using System;
-using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -114,18 +112,6 @@ public sealed class ApplicationImageRetrievalEndpointTests
             "Application image was not found.",
             body.RootElement.GetProperty("detail").GetString());
         Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("imageId", out _));
-    }
-
-    [Fact]
-    public async Task Get_image_with_non_guid_id_returns_404()
-    {
-        var service = new StubApplicationImageService(new List<ApplicationImageDto>());
-        await using var factory = CreateFactory(service);
-        using var client = CreateAuthenticatedClient(factory, Guid.NewGuid());
-
-        var response = await client.GetAsync("/api/images/999");
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

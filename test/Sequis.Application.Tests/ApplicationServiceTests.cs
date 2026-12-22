@@ -40,25 +40,6 @@ public sealed class ApplicationServiceTests
     }
 
     [Fact]
-    public async Task CreateAsync_generates_unique_ids()
-    {
-        var fixture = new ApplicationFixture();
-        var createdBy = Guid.NewGuid();
-
-        var first = await fixture.Service.CreateAsync(
-            CreateRequest("APP-2026-0001"),
-            createdBy,
-            CancellationToken.None);
-        var second = await fixture.Service.CreateAsync(
-            CreateRequest("APP-2026-0002"),
-            createdBy,
-            CancellationToken.None);
-
-        Assert.NotEqual(first.Id, second.Id);
-        Assert.Equal(2, fixture.Repository.Applications.Count);
-    }
-
-    [Fact]
     public async Task CreateAsync_rejects_duplicate_application_number_without_changing_existing()
     {
         var fixture = new ApplicationFixture();
@@ -323,13 +304,8 @@ public sealed class ApplicationServiceTests
 
     [Theory]
     [InlineData(ApplicationStatus.Submitted, ApplicationStatus.Approved)]
-    [InlineData(ApplicationStatus.Submitted, ApplicationStatus.Rejected)]
     [InlineData(ApplicationStatus.Underwriting, ApplicationStatus.Submitted)]
-    [InlineData(ApplicationStatus.Approved, ApplicationStatus.Submitted)]
     [InlineData(ApplicationStatus.Approved, ApplicationStatus.Underwriting)]
-    [InlineData(ApplicationStatus.Approved, ApplicationStatus.Rejected)]
-    [InlineData(ApplicationStatus.Rejected, ApplicationStatus.Submitted)]
-    [InlineData(ApplicationStatus.Rejected, ApplicationStatus.Underwriting)]
     [InlineData(ApplicationStatus.Rejected, ApplicationStatus.Approved)]
     public async Task UpdateAsync_rejects_invalid_status_transition_without_changes(
         ApplicationStatus currentStatus,

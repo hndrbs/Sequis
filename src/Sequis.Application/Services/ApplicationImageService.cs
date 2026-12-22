@@ -36,6 +36,7 @@ public sealed class ApplicationImageService(
             Id = Guid.NewGuid(),
             FileName = request.FileName.Trim(),
             ContentType = contentType,
+            FileSize = request.Content.LongLength,
             Content = request.Content,
             ApplicationId = application.Id,
             CreatedBy = uploadedBy,
@@ -89,6 +90,7 @@ public sealed class ApplicationImageService(
             image.ApplicationId,
             image.FileName,
             image.ContentType,
+            image.FileSize,
             image.CreatedAt.ToUniversalTime());
 
     private static string? DetectImageContentType(byte[] content)

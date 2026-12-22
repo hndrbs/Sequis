@@ -37,6 +37,7 @@ public sealed class ApplicationImageUploadEndpointTests
             applicationId,
             "photo.jpg",
             "image/jpeg",
+            6,
             new DateTimeOffset(2026, 12, 22, 8, 0, 0, TimeSpan.Zero));
         var service = new StubApplicationImageService(image);
         await using var factory = CreateFactory(service);
@@ -55,6 +56,7 @@ public sealed class ApplicationImageUploadEndpointTests
         Assert.Equal(applicationId.ToString(), data.GetProperty("applicationId").GetString());
         Assert.Equal("photo.jpg", data.GetProperty("fileName").GetString());
         Assert.Equal("image/jpeg", data.GetProperty("contentType").GetString());
+        Assert.Equal(6, data.GetProperty("fileSize").GetInt64());
         var createdAt = DateTimeOffset.Parse(
             data.GetProperty("createdAt").GetString()!,
             System.Globalization.CultureInfo.InvariantCulture,
@@ -77,6 +79,7 @@ public sealed class ApplicationImageUploadEndpointTests
             applicationId,
             "photo.png",
             "image/png",
+            8,
             DateTimeOffset.UtcNow);
         var service = new StubApplicationImageService(image);
         await using var factory = CreateFactory(service);

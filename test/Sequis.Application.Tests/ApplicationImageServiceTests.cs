@@ -30,6 +30,7 @@ public sealed class ApplicationImageServiceTests
         var image = Assert.Single(fixture.ImageRepository.Images);
         Assert.Equal("photo.jpg", image.FileName);
         Assert.Equal("image/jpeg", image.ContentType);
+        Assert.Equal(content.LongLength, image.FileSize);
         Assert.Equal(content, image.Content);
         Assert.Equal(application.Id, image.ApplicationId);
         Assert.Equal(uploadedBy, image.CreatedBy);
@@ -37,6 +38,7 @@ public sealed class ApplicationImageServiceTests
         Assert.Equal(image.Id, result.Id);
         Assert.Equal("photo.jpg", result.FileName);
         Assert.Equal("image/jpeg", result.ContentType);
+        Assert.Equal(content.LongLength, result.FileSize);
     }
 
     [Fact]
@@ -59,8 +61,10 @@ public sealed class ApplicationImageServiceTests
 
         var image = Assert.Single(fixture.ImageRepository.Images);
         Assert.Equal("image/png", image.ContentType);
+        Assert.Equal(content.LongLength, image.FileSize);
         Assert.Equal(content, image.Content);
         Assert.Equal("image/png", result.ContentType);
+        Assert.Equal(content.LongLength, result.FileSize);
     }
 
     [Fact]
@@ -257,6 +261,7 @@ public sealed class ApplicationImageServiceTests
             Id = Guid.NewGuid(),
             FileName = fileName,
             ContentType = contentType,
+            FileSize = content.LongLength,
             Content = content,
             ApplicationId = applicationId,
             CreatedBy = Guid.NewGuid(),

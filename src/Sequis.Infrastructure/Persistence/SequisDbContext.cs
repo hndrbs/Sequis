@@ -42,6 +42,8 @@ public class SequisDbContext(DbContextOptions<SequisDbContext> options) : DbCont
 
         modelBuilder.Entity<ApplicationImage>(image =>
         {
+            image.Property(item => item.FileSize)
+                .IsRequired();
             image.Property(item => item.Content)
                 .IsRequired();
             image.HasOne(item => item.Application)

@@ -56,6 +56,10 @@ namespace Sequis.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("file_name");
 
+                    b.Property<long>("FileSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("file_size");
+
                     b.HasKey("Id")
                         .HasName("pk_application_images");
 

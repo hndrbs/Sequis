@@ -38,12 +38,14 @@ public sealed class ApplicationImageRetrievalEndpointTests
                 applicationId,
                 "first.png",
                 "image/png",
+                10,
                 new DateTimeOffset(2026, 12, 22, 7, 0, 0, TimeSpan.Zero)),
             new(
                 Guid.NewGuid(),
                 applicationId,
                 "second.jpg",
                 "image/jpeg",
+                20,
                 new DateTimeOffset(2026, 12, 22, 8, 0, 0, TimeSpan.Zero))
         };
         var service = new StubApplicationImageService(images);
@@ -59,6 +61,7 @@ public sealed class ApplicationImageRetrievalEndpointTests
         Assert.Equal(2, items.Length);
         Assert.Equal("first.png", items[0].GetProperty("fileName").GetString());
         Assert.Equal("image/png", items[0].GetProperty("contentType").GetString());
+        Assert.Equal(10, items[0].GetProperty("fileSize").GetInt64());
         Assert.Equal(applicationId.ToString(), items[0].GetProperty("applicationId").GetString());
         var createdAt = DateTimeOffset.Parse(
             items[0].GetProperty("createdAt").GetString()!,

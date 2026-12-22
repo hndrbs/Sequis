@@ -123,6 +123,7 @@ public sealed class ApplicationsControllerTests
                 applicationId,
                 "photo.png",
                 "image/png",
+                12,
                 DateTimeOffset.UtcNow)
         };
         var applicationService = new StubApplicationService(CreateApplication());

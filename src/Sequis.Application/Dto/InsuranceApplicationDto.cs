@@ -14,6 +14,7 @@ public sealed record ApplicationImageDto(
     Guid ApplicationId,
     string FileName,
     string ContentType,
+    long FileSize,
     DateTimeOffset CreatedAt);
 
 public sealed record ApplicationImageContentDto(

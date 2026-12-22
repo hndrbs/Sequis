@@ -12,3 +12,5 @@ test/
 tools/
 Dockerfile*
 docker-compose*.yml
+
+logs/

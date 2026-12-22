@@ -1,0 +1,25 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Share the host network for local host PostgreSQL; override POSTGRES_HOST for a remote database.
+    network_mode: host
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:${API_PORT:-5051}
+      ConnectionStrings__DefaultConnection: Host=${POSTGRES_HOST:-127.0.0.1};Port=${POSTGRES_PORT:-5432};Database=${POSTGRES_DB:-sequis};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}
+      Database__MigrateOnStartup: ${Database__MigrateOnStartup:-true}
+      Jwt__Issuer: ${Jwt__Issuer:-Sequis.Api}
+      Jwt__Audience: ${Jwt__Audience:-Sequis.Client}
+      Jwt__SigningKey: ${Jwt__SigningKey:-change-me-to-a-random-secret-at-least-32-bytes-long}
+      Jwt__AccessTokenMinutes: ${Jwt__AccessTokenMinutes:-5}
+      Jwt__RefreshTokenDays: ${Jwt__RefreshTokenDays:-7}
+      RateLimiting__Auth__PermitLimit: ${RateLimiting__Auth__PermitLimit:-10}
+      RateLimiting__Auth__WindowSeconds: ${RateLimiting__Auth__WindowSeconds:-60}
+      RateLimiting__User__PermitLimit: ${RateLimiting__User__PermitLimit:-60}
+      RateLimiting__User__WindowSeconds: ${RateLimiting__User__WindowSeconds:-60}
+      Uploads__ImageMaxFileSizeBytes: ${Uploads__ImageMaxFileSizeBytes:-5242880}
+      Pagination__DefaultPageSize: ${Pagination__DefaultPageSize:-10}
+      Pagination__MaxPageSize: ${Pagination__MaxPageSize:-100}

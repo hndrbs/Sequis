@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sequis.Domain/Sequis.Domain.csproj" />
+    <Project Path="src/Sequis.Infrastructure/Sequis.Infrastructure.csproj" />
+    <Project Path="src/Sequis.Application/Sequis.Application.csproj" />
+    <Project Path="src/Sequis.Api/Sequis.Api.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Sequis.Api.Tests/Sequis.Api.Tests.csproj" />
+    <Project Path="test/Sequis.Application.Tests/Sequis.Application.Tests.csproj" />
+    <Project Path="test/Sequis.Infrastructure.Tests/Sequis.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -42,7 +43,7 @@ public sealed class ApplicationCreationEndpointTests
                 "LIFE-01",
                 1500.50m,
                 "Submitted",
-                DateTimeOffset.UtcNow));
+                new DateTimeOffset(2026, 12, 22, 6, 0, 0, TimeSpan.Zero)));
         await using var factory = CreateFactory(service);
         using var client = CreateAuthenticatedClient(factory, userId);
 
@@ -62,6 +63,12 @@ public sealed class ApplicationCreationEndpointTests
         Assert.Equal(applicationId.ToString(), data.GetProperty("id").GetString());
         Assert.Equal("APP-2026-0001", data.GetProperty("applicationNumber").GetString());
         Assert.Equal("Submitted", data.GetProperty("status").GetString());
+        var createdAt = DateTimeOffset.Parse(
+            data.GetProperty("createdAt").GetString()!,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind);
+        Assert.Equal(TimeSpan.Zero, createdAt.Offset);
+        Assert.Equal(new DateTimeOffset(2026, 12, 22, 6, 0, 0, TimeSpan.Zero), createdAt);
         Assert.Equal(userId, service.CreatedBy);
         Assert.NotNull(service.Request);
     }
@@ -76,15 +83,18 @@ public sealed class ApplicationCreationEndpointTests
         var response = await client.PostAsJsonAsync("/api/applications", new { });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var keys = body.RootElement.GetProperty("errors")
-            .EnumerateArray()
-            .Select(error => error.GetProperty("key").GetString())
-            .ToArray();
-        Assert.Contains("applicationNumber", keys);
-        Assert.Contains("customerName", keys);
-        Assert.Contains("productCode", keys);
-        Assert.Contains("premium", keys);
+        Assert.Equal(400, body.RootElement.GetProperty("status").GetInt32());
+        Assert.True(
+            body.RootElement.GetProperty("errors").TryGetProperty("applicationNumber", out _));
+        Assert.True(
+            body.RootElement.GetProperty("errors").TryGetProperty("customerName", out _));
+        Assert.True(
+            body.RootElement.GetProperty("errors").TryGetProperty("productCode", out _));
+        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("premium", out _));
         Assert.Null(service.Request);
     }
 
@@ -110,11 +120,7 @@ public sealed class ApplicationCreationEndpointTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var keys = body.RootElement.GetProperty("errors")
-            .EnumerateArray()
-            .Select(error => error.GetProperty("key").GetString())
-            .ToArray();
-        Assert.Contains("premium", keys);
+        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("premium", out _));
         Assert.Null(service.Request);
     }
 
@@ -136,12 +142,16 @@ public sealed class ApplicationCreationEndpointTests
             });
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var keys = body.RootElement.GetProperty("errors")
-            .EnumerateArray()
-            .Select(error => error.GetProperty("key").GetString())
-            .ToArray();
-        Assert.Contains("applicationNumber", keys);
+        Assert.Equal(409, body.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal(
+            "An application with that application number already exists.",
+            body.RootElement.GetProperty("detail").GetString());
+        Assert.True(
+            body.RootElement.GetProperty("errors").TryGetProperty("applicationNumber", out _));
     }
 
     [Fact]
@@ -162,6 +172,11 @@ public sealed class ApplicationCreationEndpointTests
             });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(401, body.RootElement.GetProperty("status").GetInt32());
         Assert.Null(service.Request);
     }
 

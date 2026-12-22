@@ -2,7 +2,6 @@ using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Sequis.Api.Contracts;
 
 namespace Sequis.Api.Filters;
 
@@ -37,17 +36,28 @@ public sealed class FluentValidationFilter : IAsyncActionFilter
 
         if (failures.Count > 0)
         {
-            var messages = failures
+            var errors = failures
                 .GroupBy(failure => string.IsNullOrWhiteSpace(failure.PropertyName)
                     ? "request"
                     : char.ToLowerInvariant(failure.PropertyName[0]) + failure.PropertyName[1..])
-                .Select(group => new ApiMessage(
-                    group.Key,
-                    group.Select(failure => failure.ErrorMessage).ToArray()))
-                .ToArray();
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(failure => failure.ErrorMessage).ToArray());
 
-            context.Result = new BadRequestObjectResult(
-                ApiResponse<object?>.Failure(messages));
+            var problem = new ValidationProblemDetails(errors)
+            {
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                Title = "One or more validation errors occurred.",
+                Status = StatusCodes.Status400BadRequest,
+                Detail = "The request contains invalid or missing fields.",
+                Instance = context.HttpContext.Request.Path
+            };
+            var result = new ObjectResult(problem)
+            {
+                StatusCode = StatusCodes.Status400BadRequest
+            };
+            result.ContentTypes.Add("application/problem+json");
+            context.Result = result;
             return;
         }
 

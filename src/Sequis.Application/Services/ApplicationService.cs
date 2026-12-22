@@ -42,6 +42,6 @@ public sealed class ApplicationService(
             application.ProductCode,
             application.Premium,
             application.Status.ToString(),
-            application.CreatedAt);
+            application.CreatedAt.ToUniversalTime());
     }
 }

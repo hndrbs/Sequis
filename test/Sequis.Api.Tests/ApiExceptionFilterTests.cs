@@ -15,7 +15,7 @@ public sealed class ApiExceptionFilterTests
 
     [Theory]
     [MemberData(nameof(Mappings))]
-    public void Known_exception_is_mapped_to_common_error_response(
+    public void Known_exception_is_mapped_to_problem_details(
         Exception exception,
         int expectedStatusCode,
         string expectedKey)
@@ -27,10 +27,13 @@ public sealed class ApiExceptionFilterTests
         var result = Assert.IsType<ObjectResult>(context.Result);
         Assert.Equal(expectedStatusCode, result.StatusCode);
         Assert.True(context.ExceptionHandled);
-        var response = Assert.IsType<ApiResponse<object?>>(result.Value);
-        var message = Assert.Single(response.Errors!);
-        Assert.Equal(expectedKey, message.Key);
-        Assert.Equal(exception.Message, Assert.Single(message.Messages));
+        Assert.Contains("application/problem+json", result.ContentTypes);
+        var problem = Assert.IsType<ValidationProblemDetails>(result.Value);
+        Assert.Equal(expectedStatusCode, problem.Status);
+        Assert.Equal(exception.Message, problem.Detail);
+        Assert.NotNull(problem.Type);
+        Assert.Contains(expectedKey, problem.Errors.Keys);
+        Assert.Equal(exception.Message, Assert.Single(problem.Errors[expectedKey]));
     }
 
     [Fact]

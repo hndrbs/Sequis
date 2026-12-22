@@ -154,6 +154,44 @@ public sealed class AuthInfrastructureTests
             new JwtTokenService(Issuer, Audience, "too-short"));
     }
 
+    [Fact]
+    public void Token_service_uses_configured_lifetimes()
+    {
+        var issuedAt = DateTimeOffset.UtcNow;
+        var service = new JwtTokenService(
+            Issuer,
+            Audience,
+            SigningKey,
+            TimeSpan.FromMinutes(15),
+            TimeSpan.FromHours(2));
+
+        var accessToken = service.CreateAccessToken(CreateUser(), issuedAt);
+        var refreshToken = service.CreateRefreshToken(issuedAt);
+
+        Assert.Equal(
+            issuedAt.AddMinutes(15).ToUnixTimeSeconds(),
+            accessToken.ExpiresAt.ToUnixTimeSeconds());
+        Assert.Equal(issuedAt.AddHours(2), refreshToken.ExpiresAt);
+    }
+
+    [Theory]
+    [InlineData(0, 7)]
+    [InlineData(-1, 7)]
+    [InlineData(5, 0)]
+    [InlineData(5, -1)]
+    public void Jwt_token_service_rejects_non_positive_lifetimes(
+        int accessTokenMinutes,
+        int refreshTokenDays)
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            new JwtTokenService(
+                Issuer,
+                Audience,
+                SigningKey,
+                TimeSpan.FromMinutes(accessTokenMinutes),
+                TimeSpan.FromDays(refreshTokenDays)));
+    }
+
     private static User CreateUser() =>
         new()
         {

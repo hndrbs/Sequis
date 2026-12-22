@@ -35,10 +35,14 @@ public sealed class FluentValidationFilterTests
                 return Task.FromResult<ActionExecutedContext>(null!);
             });
 
-        var badRequest = Assert.IsType<BadRequestObjectResult>(context.Result);
-        var response = Assert.IsType<ApiResponse<object?>>(badRequest.Value);
+        var badRequest = Assert.IsType<ObjectResult>(context.Result);
+        Assert.Equal(StatusCodes.Status400BadRequest, badRequest.StatusCode);
+        Assert.Contains("application/problem+json", badRequest.ContentTypes);
+        var problem = Assert.IsType<ValidationProblemDetails>(badRequest.Value);
         Assert.False(nextCalled);
-        Assert.Contains(response.Errors!, message => message.Key == "userName");
-        Assert.Contains(response.Errors!, message => message.Key == "password");
+        Assert.Equal(400, problem.Status);
+        Assert.Equal("One or more validation errors occurred.", problem.Title);
+        Assert.Contains("userName", problem.Errors.Keys);
+        Assert.Contains("password", problem.Errors.Keys);
     }
 }

@@ -53,8 +53,12 @@ public sealed class AuthRateLimitingTests : IClassFixture<WebApplicationFactory<
         }
 
         Assert.NotNull(rejected);
-        using var body = JsonDocument.Parse(await rejected!.Content.ReadAsStringAsync());
-        var message = body.RootElement.GetProperty("errors")[0];
-        Assert.Equal("rateLimit", message.GetProperty("key").GetString());
+        Assert.Equal(
+            "application/problem+json",
+            rejected!.Content.Headers.ContentType?.MediaType);
+        using var body = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync());
+        Assert.Equal(429, body.RootElement.GetProperty("status").GetInt32());
+        Assert.True(
+            body.RootElement.GetProperty("errors").TryGetProperty("rateLimit", out _));
     }
 }

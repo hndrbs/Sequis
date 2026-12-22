@@ -1,7 +1,6 @@
 using System;
-using System.Linq;
+using System.Globalization;
 using System.Net;
-using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -45,12 +44,18 @@ public sealed class AuthLoginEndpointTests
         var data = document.RootElement.GetProperty("data");
         Assert.Equal("access-token", data.GetProperty("accessToken").GetString());
         Assert.Equal("refresh-token", data.GetProperty("refreshToken").GetString());
-        Assert.Equal(
-            accessExpiry.ToUnixTimeSeconds(),
-            data.GetProperty("accessTokenExpiresAt").GetDateTimeOffset().ToUnixTimeSeconds());
-        Assert.Equal(
-            refreshExpiry.ToUnixTimeSeconds(),
-            data.GetProperty("refreshTokenExpiresAt").GetDateTimeOffset().ToUnixTimeSeconds());
+        var accessExpiresAt = DateTimeOffset.Parse(
+            data.GetProperty("accessTokenExpiresAt").GetString()!,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind);
+        var refreshExpiresAt = DateTimeOffset.Parse(
+            data.GetProperty("refreshTokenExpiresAt").GetString()!,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind);
+        Assert.Equal(accessExpiry.ToUnixTimeSeconds(), accessExpiresAt.ToUnixTimeSeconds());
+        Assert.Equal(refreshExpiry.ToUnixTimeSeconds(), refreshExpiresAt.ToUnixTimeSeconds());
+        Assert.Equal(TimeSpan.Zero, accessExpiresAt.Offset);
+        Assert.Equal(TimeSpan.Zero, refreshExpiresAt.Offset);
         Assert.False(data.TryGetProperty("password", out _));
     }
 
@@ -70,13 +75,17 @@ public sealed class AuthLoginEndpointTests
             new { userName = "alice", password = "wrong-password" });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
         var body = await response.Content.ReadAsStringAsync();
         using var document = JsonDocument.Parse(body);
-        Assert.Contains(
-            "credentials",
-            document.RootElement.GetProperty("errors")
-                .EnumerateArray()
-                .Select(error => error.GetProperty("key").GetString()));
+        Assert.Equal(401, document.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal(
+            "The user name or password is incorrect.",
+            document.RootElement.GetProperty("detail").GetString());
+        Assert.True(
+            document.RootElement.GetProperty("errors").TryGetProperty("credentials", out _));
         Assert.DoesNotContain("token", body, StringComparison.OrdinalIgnoreCase);
         Assert.False(document.RootElement.TryGetProperty("data", out _));
     }
@@ -91,12 +100,8 @@ public sealed class AuthLoginEndpointTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var keys = body.RootElement.GetProperty("errors")
-            .EnumerateArray()
-            .Select(error => error.GetProperty("key").GetString())
-            .ToArray();
-        Assert.Contains("userName", keys);
-        Assert.Contains("password", keys);
+        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("userName", out _));
+        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("password", out _));
     }
 
     private static WebApplicationFactory<Program> CreateFactory(

@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using FluentValidation;
-using Sequis.Api.Contracts;
 using Sequis.Api.Filters;
 using Sequis.Api.Security;
 using Sequis.Application.Interfaces;
@@ -18,6 +18,8 @@ using Sequis.Infrastructure;
 using Sequis.Infrastructure.Services;
 
 DotNetEnv.Env.NoClobber().TraversePath().Load();
+
+const string ProblemJsonContentType = "application/problem+json";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,18 +37,30 @@ builder.Services.AddControllers(options =>
     {
         options.InvalidModelStateResponseFactory = context =>
         {
-            var messages = context.ModelState
+            var errors = context.ModelState
                 .Where(entry => entry.Value is { Errors.Count: > 0 })
-                .Select(entry => new ApiMessage(
-                    string.IsNullOrWhiteSpace(entry.Key) ? "request" : entry.Key,
-                    entry.Value!.Errors
+                .ToDictionary(
+                    entry => string.IsNullOrWhiteSpace(entry.Key) ? "request" : entry.Key,
+                    entry => entry.Value!.Errors
                         .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage)
                             ? "Invalid value."
                             : error.ErrorMessage)
-                        .ToArray()))
-                .ToArray();
+                        .ToArray());
 
-            return new BadRequestObjectResult(ApiResponse<object?>.Failure(messages));
+            var problem = new ValidationProblemDetails(errors)
+            {
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                Title = "One or more validation errors occurred.",
+                Status = StatusCodes.Status400BadRequest,
+                Detail = "The request contains invalid or missing fields.",
+                Instance = context.HttpContext.Request.Path
+            };
+            var result = new ObjectResult(problem)
+            {
+                StatusCode = StatusCodes.Status400BadRequest
+            };
+            result.ContentTypes.Add(ProblemJsonContentType);
+            return result;
         };
     });
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -58,10 +72,21 @@ var jwtAudience = builder.Configuration["Jwt:Audience"]
     ?? throw new InvalidOperationException("JWT audience is not configured.");
 var jwtSigningKey = builder.Configuration["Jwt:SigningKey"]
     ?? throw new InvalidOperationException("JWT signing key is not configured.");
+var accessTokenMinutes = builder.Configuration.GetValue(
+    "Jwt:AccessTokenMinutes",
+    JwtTokenService.DefaultAccessTokenMinutes);
+var refreshTokenDays = builder.Configuration.GetValue(
+    "Jwt:RefreshTokenDays",
+    JwtTokenService.DefaultRefreshTokenDays);
 
 builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddSingleton<ITokenService>(
-    new JwtTokenService(jwtIssuer, jwtAudience, jwtSigningKey));
+    new JwtTokenService(
+        jwtIssuer,
+        jwtAudience,
+        jwtSigningKey,
+        TimeSpan.FromMinutes(accessTokenMinutes),
+        TimeSpan.FromDays(refreshTokenDays)));
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IApplicationService, ApplicationService>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -109,9 +134,22 @@ builder.Services.AddRateLimiter(options =>
         }
 
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        var problem = new ValidationProblemDetails(
+            new Dictionary<string, string[]>
+            {
+                ["rateLimit"] = ["Too many requests. Please try again later."]
+            })
+        {
+            Type = "https://www.rfc-editor.org/rfc/rfc6585#section-4",
+            Title = "Too Many Requests",
+            Status = StatusCodes.Status429TooManyRequests,
+            Detail = "Too many requests. Please try again later.",
+            Instance = context.HttpContext.Request.Path
+        };
         await context.HttpContext.Response.WriteAsJsonAsync(
-            ApiResponse<object?>.Failure(
-                [new ApiMessage("rateLimit", ["Too many requests. Please try again later."])]),
+            problem,
+            options: null,
+            contentType: ProblemJsonContentType,
             cancellationToken: cancellationToken);
     };
 });
@@ -140,7 +178,22 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseStatusCodePages();
+app.UseStatusCodePages(async context =>
+{
+    var httpContext = context.HttpContext;
+    var problem = new ProblemDetails
+    {
+        Type = "about:blank",
+        Title = ReasonPhrases.GetReasonPhrase(httpContext.Response.StatusCode),
+        Status = httpContext.Response.StatusCode,
+        Instance = httpContext.Request.Path
+    };
+    await httpContext.Response.WriteAsJsonAsync(
+        problem,
+        options: null,
+        contentType: ProblemJsonContentType,
+        cancellationToken: httpContext.RequestAborted);
+});
 app.UseHttpsRedirection();
 
 app.UseAuthentication();

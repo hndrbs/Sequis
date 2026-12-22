@@ -12,18 +12,32 @@ namespace Sequis.Infrastructure.Services;
 
 public sealed class JwtTokenService : ITokenService
 {
-    private static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(7);
+    public const int DefaultAccessTokenMinutes = 5;
+    public const int DefaultRefreshTokenDays = 7;
 
     private readonly string _issuer;
     private readonly string _audience;
     private readonly SigningCredentials _signingCredentials;
+    private readonly TimeSpan _accessTokenLifetime;
+    private readonly TimeSpan _refreshTokenLifetime;
 
-    public JwtTokenService(string issuer, string audience, string signingKey)
+    public JwtTokenService(
+        string issuer,
+        string audience,
+        string signingKey,
+        TimeSpan? accessTokenLifetime = null,
+        TimeSpan? refreshTokenLifetime = null)
     {
         if (string.IsNullOrWhiteSpace(issuer)
             || string.IsNullOrWhiteSpace(audience)
             || Encoding.UTF8.GetByteCount(signingKey) < 32)
+        {
+            throw new InvalidOperationException("JWT settings are invalid.");
+        }
+
+        _accessTokenLifetime = accessTokenLifetime ?? TimeSpan.FromMinutes(DefaultAccessTokenMinutes);
+        _refreshTokenLifetime = refreshTokenLifetime ?? TimeSpan.FromDays(DefaultRefreshTokenDays);
+        if (_accessTokenLifetime <= TimeSpan.Zero || _refreshTokenLifetime <= TimeSpan.Zero)
         {
             throw new InvalidOperationException("JWT settings are invalid.");
         }
@@ -38,7 +52,7 @@ public sealed class JwtTokenService : ITokenService
     public AccessToken CreateAccessToken(User user, DateTimeOffset issuedAt)
     {
         var expiresAt = DateTimeOffset.FromUnixTimeSeconds(
-            issuedAt.Add(AccessTokenLifetime).ToUnixTimeSeconds());
+            issuedAt.Add(_accessTokenLifetime).ToUnixTimeSeconds());
         var token = new JwtSecurityToken(
             issuer: _issuer,
             audience: _audience,
@@ -61,7 +75,7 @@ public sealed class JwtTokenService : ITokenService
         return new RefreshTokenSecret(
             value,
             HashRefreshToken(value),
-            issuedAt.Add(RefreshTokenLifetime));
+            issuedAt.ToUniversalTime().Add(_refreshTokenLifetime));
     }
 
     public string HashRefreshToken(string refreshToken) =>

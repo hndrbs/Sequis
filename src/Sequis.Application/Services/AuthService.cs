@@ -102,9 +102,9 @@ public sealed class AuthService(
             current.User.Id,
             current.User.UserName,
             accessToken.Value,
-            accessToken.ExpiresAt,
+            accessToken.ExpiresAt.ToUniversalTime(),
             next.Value,
-            next.ExpiresAt);
+            next.ExpiresAt.ToUniversalTime());
     }
 
     public async Task LogoutAsync(
@@ -137,9 +137,9 @@ public sealed class AuthService(
             user.Id,
             user.UserName,
             accessToken.Value,
-            accessToken.ExpiresAt,
+            accessToken.ExpiresAt.ToUniversalTime(),
             refresh.Value,
-            refresh.ExpiresAt);
+            refresh.ExpiresAt.ToUniversalTime());
     }
 
     private static RefreshToken ToEntity(

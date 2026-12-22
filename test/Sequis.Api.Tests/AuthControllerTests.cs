@@ -19,7 +19,6 @@ public sealed class AuthControllerTests
         var created = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(201, created.StatusCode);
         var response = Assert.IsType<ApiResponse<RegisteredUser>>(created.Value);
-        Assert.Null(response.Errors);
         var user = Assert.IsType<RegisteredUser>(response.Data);
         Assert.Equal("alice", user.UserName);
         Assert.NotEqual(Guid.Empty, user.Id);

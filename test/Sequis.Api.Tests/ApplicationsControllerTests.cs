@@ -21,7 +21,6 @@ public sealed class ApplicationsControllerTests
         var created = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(201, created.StatusCode);
         var response = Assert.IsType<ApiResponse<InsuranceApplicationDto>>(created.Value);
-        Assert.Null(response.Errors);
         Assert.Equal(application, response.Data);
         Assert.Equal(userId, service.CreatedBy);
         Assert.NotNull(service.Request);

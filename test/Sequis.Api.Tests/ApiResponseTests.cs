@@ -28,21 +28,4 @@ public sealed class ApiResponseTests
             "alice",
             document.RootElement.GetProperty("data").GetProperty("userName").GetString());
     }
-
-    [Fact]
-    public void Failure_serializes_grouped_errors_and_omits_data()
-    {
-        var response = ApiResponse<object?>.Failure(
-            [new ApiMessage("userName", ["Name is required."])]);
-
-        using var document = JsonDocument.Parse(
-            JsonSerializer.Serialize(response, JsonOptions));
-
-        Assert.False(document.RootElement.TryGetProperty("data", out _));
-        var message = document.RootElement.GetProperty("errors")[0];
-        Assert.Equal("userName", message.GetProperty("key").GetString());
-        Assert.Equal(
-            "Name is required.",
-            message.GetProperty("messages")[0].GetString());
-    }
 }

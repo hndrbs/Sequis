@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -9,7 +8,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Sequis.Application.Exceptions;
 using Sequis.Application.Interfaces;
 
 namespace Sequis.Api.Tests;
@@ -54,13 +52,13 @@ public sealed class AuthRegistrationEndpointTests
         var response = await client.PostAsJsonAsync("/api/auth/register", new { });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var keys = body.RootElement.GetProperty("errors")
-            .EnumerateArray()
-            .Select(error => error.GetProperty("key").GetString())
-            .ToArray();
-        Assert.Contains("userName", keys);
-        Assert.Contains("password", keys);
+        Assert.Equal(400, body.RootElement.GetProperty("status").GetInt32());
+        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("userName", out _));
+        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("password", out _));
     }
 
     [Theory]
@@ -79,7 +77,7 @@ public sealed class AuthRegistrationEndpointTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.True(body.RootElement.GetProperty("errors").GetArrayLength() > 0);
+        Assert.NotEmpty(body.RootElement.GetProperty("errors").EnumerateObject());
     }
 
     [Fact]
@@ -104,7 +102,9 @@ public sealed class AuthRegistrationEndpointTests
         }
 
         Assert.NotNull(rejected);
-        rejected!.Dispose();
+        using var body = JsonDocument.Parse(await rejected!.Content.ReadAsStringAsync());
+        Assert.Equal(429, body.RootElement.GetProperty("status").GetInt32());
+        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("rateLimit", out _));
     }
 
     private static WebApplicationFactory<Program> CreateFactory(

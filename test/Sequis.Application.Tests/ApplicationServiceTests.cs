@@ -80,6 +80,102 @@ public sealed class ApplicationServiceTests
         Assert.Equal("Alice Tan", unchanged.CustomerName);
     }
 
+    [Fact]
+    public async Task GetAllAsync_returns_paginated_result_with_metadata()
+    {
+        var fixture = new ApplicationFixture();
+        fixture.Repository.Applications.AddRange(
+        [
+            CreateStoredApplication(
+                "APP-2026-0001",
+                ApplicationFixture.Now.AddDays(-2),
+                ApplicationStatus.Approved),
+            CreateStoredApplication(
+                "APP-2026-0002",
+                ApplicationFixture.Now.AddDays(-1),
+                ApplicationStatus.Submitted),
+            CreateStoredApplication(
+                "APP-2026-0003",
+                ApplicationFixture.Now,
+                ApplicationStatus.Submitted)
+        ]);
+
+        var result = await fixture.Service.GetAllAsync(
+            new GetInsuranceApplicationsQuery
+            {
+                Page = 1,
+                Items = 2,
+                Sort = ApplicationSort.CreatedAtDesc
+            },
+            CancellationToken.None);
+
+        Assert.Equal(
+            ["APP-2026-0003", "APP-2026-0002"],
+            result.Data.Select(item => item.ApplicationNumber).ToArray());
+        Assert.Equal(1, result.Pagination.Page);
+        Assert.Equal(2, result.Pagination.PageSize);
+        Assert.Equal(3, result.Pagination.TotalItems);
+        Assert.Equal(2, result.Pagination.TotalPages);
+        Assert.Null(result.Pagination.Status);
+        Assert.Equal("createdAt desc", result.Pagination.Sort);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_applies_status_filter_and_ascending_sort()
+    {
+        var fixture = new ApplicationFixture();
+        fixture.Repository.Applications.AddRange(
+        [
+            CreateStoredApplication(
+                "APP-2026-0001",
+                ApplicationFixture.Now.AddDays(-2),
+                ApplicationStatus.Approved),
+            CreateStoredApplication(
+                "APP-2026-0002",
+                ApplicationFixture.Now.AddDays(-1),
+                ApplicationStatus.Approved),
+            CreateStoredApplication(
+                "APP-2026-0003",
+                ApplicationFixture.Now,
+                ApplicationStatus.Submitted)
+        ]);
+
+        var result = await fixture.Service.GetAllAsync(
+            new GetInsuranceApplicationsQuery
+            {
+                Page = 1,
+                PageSize = 5,
+                Status = ApplicationStatus.Approved,
+                Sort = ApplicationSort.CreatedAtAsc
+            },
+            CancellationToken.None);
+
+        Assert.Equal(
+            ["APP-2026-0001", "APP-2026-0002"],
+            result.Data.Select(item => item.ApplicationNumber).ToArray());
+        Assert.Equal(5, result.Pagination.PageSize);
+        Assert.Equal("Approved", result.Pagination.Status);
+        Assert.Equal("createdAt asc", result.Pagination.Sort);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_returns_empty_page_when_no_applications_exist()
+    {
+        var fixture = new ApplicationFixture();
+
+        var result = await fixture.Service.GetAllAsync(
+            new GetInsuranceApplicationsQuery(),
+            CancellationToken.None);
+
+        Assert.Empty(result.Data);
+        Assert.Equal(1, result.Pagination.Page);
+        Assert.Equal(10, result.Pagination.PageSize);
+        Assert.Equal(0, result.Pagination.TotalItems);
+        Assert.Equal(0, result.Pagination.TotalPages);
+        Assert.Null(result.Pagination.Status);
+        Assert.Equal("createdAt desc", result.Pagination.Sort);
+    }
+
     private static CreateInsuranceApplicationRequest CreateRequest(string applicationNumber) =>
         new()
         {
@@ -87,6 +183,22 @@ public sealed class ApplicationServiceTests
             CustomerName = "Alice Tan",
             ProductCode = "LIFE-01",
             Premium = 1000m
+        };
+
+    private static InsuranceApplication CreateStoredApplication(
+        string applicationNumber,
+        DateTimeOffset createdAt,
+        ApplicationStatus status) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            ApplicationNumber = applicationNumber,
+            CustomerName = "Alice Tan",
+            ProductCode = "LIFE-01",
+            Premium = 1000m,
+            Status = status,
+            CreatedBy = Guid.NewGuid(),
+            CreatedAt = createdAt
         };
 
     private sealed class ApplicationFixture
@@ -124,6 +236,34 @@ public sealed class ApplicationServiceTests
         {
             Applications.Add(application);
             return Task.CompletedTask;
+        }
+
+        public Task<(IReadOnlyList<InsuranceApplication> Items, int TotalCount)> GetPagedAsync(
+            int page,
+            int pageSize,
+            ApplicationStatus? status,
+            bool sortDescending,
+            CancellationToken cancellationToken)
+        {
+            IEnumerable<InsuranceApplication> query =
+                Applications.Where(application => !application.IsDeleted);
+
+            if (status.HasValue)
+            {
+                query = query.Where(application => application.Status == status.Value);
+            }
+
+            var totalCount = query.Count();
+            var ordered = sortDescending
+                ? query.OrderByDescending(application => application.CreatedAt)
+                : query.OrderBy(application => application.CreatedAt);
+            var items = ordered
+                .ThenBy(application => application.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToArray();
+
+            return Task.FromResult<(IReadOnlyList<InsuranceApplication>, int)>((items, totalCount));
         }
     }
 }

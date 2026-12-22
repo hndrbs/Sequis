@@ -34,4 +34,34 @@ public sealed class EfApplicationRepository(SequisDbContext context) : IApplicat
             throw new DuplicateApplicationNumberException();
         }
     }
+
+    public async Task<(IReadOnlyList<InsuranceApplication> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        ApplicationStatus? status,
+        bool sortDescending,
+        CancellationToken cancellationToken)
+    {
+        var query = context.InsuranceApplications
+            .AsNoTracking()
+            .Where(application => !application.IsDeleted);
+
+        if (status.HasValue)
+        {
+            var statusValue = status.Value;
+            query = query.Where(application => application.Status == statusValue);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var ordered = sortDescending
+            ? query.OrderByDescending(application => application.CreatedAt)
+            : query.OrderBy(application => application.CreatedAt);
+        var items = await ordered
+            .ThenBy(application => application.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
 }

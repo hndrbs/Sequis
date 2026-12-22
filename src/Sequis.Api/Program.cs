@@ -40,7 +40,9 @@ builder.Services.AddControllers(options =>
             var errors = context.ModelState
                 .Where(entry => entry.Value is { Errors.Count: > 0 })
                 .ToDictionary(
-                    entry => string.IsNullOrWhiteSpace(entry.Key) ? "request" : entry.Key,
+                    entry => string.IsNullOrWhiteSpace(entry.Key)
+                        ? "request"
+                        : char.ToLowerInvariant(entry.Key[0]) + entry.Key[1..],
                     entry => entry.Value!.Errors
                         .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage)
                             ? "Invalid value."

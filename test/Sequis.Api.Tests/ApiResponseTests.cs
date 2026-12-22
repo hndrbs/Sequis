@@ -28,4 +28,25 @@ public sealed class ApiResponseTests
             "alice",
             document.RootElement.GetProperty("data").GetProperty("userName").GetString());
     }
+
+    [Fact]
+    public void Success_with_pagination_serializes_data_and_pagination()
+    {
+        var pagination = new Pagination(2, 5, 12, 3, "Submitted", "createdAt asc");
+        var response = ApiResponse<IReadOnlyList<InsuranceApplicationDto>>.Success(
+            [],
+            pagination);
+
+        using var document = JsonDocument.Parse(
+            JsonSerializer.Serialize(response, JsonOptions));
+
+        Assert.Empty(document.RootElement.GetProperty("data").EnumerateArray());
+        var body = document.RootElement.GetProperty("pagination");
+        Assert.Equal(2, body.GetProperty("page").GetInt32());
+        Assert.Equal(5, body.GetProperty("pageSize").GetInt32());
+        Assert.Equal(12, body.GetProperty("totalItems").GetInt32());
+        Assert.Equal(3, body.GetProperty("totalPages").GetInt32());
+        Assert.Equal("Submitted", body.GetProperty("status").GetString());
+        Assert.Equal("createdAt asc", body.GetProperty("sort").GetString());
+    }
 }

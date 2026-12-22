@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Threading;
 using Sequis.Api.Controllers;
 using Sequis.Application.Interfaces;
+using Sequis.Domain;
 
 namespace Sequis.Api.Tests;
 
@@ -24,6 +25,33 @@ public sealed class ApplicationsControllerTests
         Assert.Equal(application, response.Data);
         Assert.Equal(userId, service.CreatedBy);
         Assert.NotNull(service.Request);
+    }
+
+    [Fact]
+    public async Task GetAll_returns_paginated_response()
+    {
+        var application = CreateApplication();
+        var pagination = new Pagination(2, 5, 12, 3, "Submitted", "createdAt asc");
+        var service = new StubApplicationService(application)
+        {
+            PageResult = new PagedResult<InsuranceApplicationDto>([application], pagination)
+        };
+        var controller = CreateController(service, Guid.NewGuid());
+        var query = new GetInsuranceApplicationsQuery
+        {
+            Page = 2,
+            Items = 5,
+            Status = ApplicationStatus.Submitted,
+            Sort = ApplicationSort.CreatedAtAsc
+        };
+
+        var result = await controller.GetAll(query, CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var response = Assert.IsType<ApiResponse<IReadOnlyList<InsuranceApplicationDto>>>(ok.Value);
+        Assert.Equal([application], response.Data);
+        Assert.Equal(pagination, response.Pagination);
+        Assert.Same(query, service.Query);
     }
 
     [Fact]
@@ -85,6 +113,16 @@ public sealed class ApplicationsControllerTests
     {
         public CreateInsuranceApplicationRequest? Request { get; private set; }
         public Guid CreatedBy { get; private set; }
+        public GetInsuranceApplicationsQuery? Query { get; private set; }
+        public PagedResult<InsuranceApplicationDto> PageResult { get; init; } = new(
+            [],
+            new Pagination(
+                1,
+                10,
+                0,
+                0,
+                null,
+                "createdAt desc"));
 
         public Task<InsuranceApplicationDto> CreateAsync(
             CreateInsuranceApplicationRequest request,
@@ -94,6 +132,14 @@ public sealed class ApplicationsControllerTests
             Request = request;
             CreatedBy = createdBy;
             return Task.FromResult(application);
+        }
+
+        public Task<PagedResult<InsuranceApplicationDto>> GetAllAsync(
+            GetInsuranceApplicationsQuery query,
+            CancellationToken cancellationToken)
+        {
+            Query = query;
+            return Task.FromResult(PageResult);
         }
     }
 }

@@ -11,4 +11,11 @@ public interface IApplicationRepository
     Task AddApplicationAsync(
         InsuranceApplication application,
         CancellationToken cancellationToken);
+
+    Task<(IReadOnlyList<InsuranceApplication> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        ApplicationStatus? status,
+        bool sortDescending,
+        CancellationToken cancellationToken);
 }

@@ -77,4 +77,37 @@ public sealed class ApplicationRequestValidatorTests
         Assert.Contains(result.Errors, error => error.PropertyName == "CustomerName");
         Assert.Contains(result.Errors, error => error.PropertyName == "ProductCode");
     }
+
+    [Fact]
+    public async Task Query_validator_accepts_default_query()
+    {
+        var result = await new GetInsuranceApplicationsQueryValidator().ValidateAsync(
+            new GetInsuranceApplicationsQuery());
+
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData(0, null, null, "Page")]
+    [InlineData(1, 0, null, "Items")]
+    [InlineData(1, 101, null, "Items")]
+    [InlineData(1, null, 0, "PageSize")]
+    [InlineData(1, null, 101, "PageSize")]
+    public async Task Query_validator_rejects_invalid_pagination(
+        int page,
+        int? items,
+        int? pageSize,
+        string expectedProperty)
+    {
+        var result = await new GetInsuranceApplicationsQueryValidator().ValidateAsync(
+            new GetInsuranceApplicationsQuery
+            {
+                Page = page,
+                Items = items,
+                PageSize = pageSize
+            });
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.PropertyName == expectedProperty);
+    }
 }

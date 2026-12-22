@@ -263,5 +263,10 @@ public sealed class ApplicationCreationEndpointTests
                 ? Task.FromResult(_application!)
                 : Task.FromException<InsuranceApplicationDto>(_exception);
         }
+
+        public Task<PagedResult<InsuranceApplicationDto>> GetAllAsync(
+            GetInsuranceApplicationsQuery query,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 }

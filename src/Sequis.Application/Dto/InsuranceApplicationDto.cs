@@ -8,3 +8,15 @@ public sealed record InsuranceApplicationDto(
     decimal Premium,
     string Status,
     DateTimeOffset CreatedAt);
+
+public sealed record Pagination(
+    int Page,
+    int PageSize,
+    int TotalItems,
+    int TotalPages,
+    string? Status,
+    string Sort);
+
+public sealed record PagedResult<T>(
+    IReadOnlyList<T> Data,
+    Pagination Pagination);

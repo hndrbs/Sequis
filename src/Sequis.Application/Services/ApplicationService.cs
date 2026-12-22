@@ -35,7 +35,43 @@ public sealed class ApplicationService(
 
         await repository.AddApplicationAsync(application, cancellationToken);
 
-        return new InsuranceApplicationDto(
+        return ToDto(application);
+    }
+
+    public async Task<PagedResult<InsuranceApplicationDto>> GetAllAsync(
+        GetInsuranceApplicationsQuery query,
+        CancellationToken cancellationToken)
+    {
+        var page = query.Page;
+        var pageSize = query.GetPageSize();
+        var sortDescending = query.Sort == ApplicationSort.CreatedAtDesc;
+        var sort = sortDescending
+            ? "createdAt desc"
+            : "createdAt asc";
+
+        var (items, totalItems) = await repository.GetPagedAsync(
+            page,
+            pageSize,
+            query.Status,
+            sortDescending,
+            cancellationToken);
+        var totalPages = totalItems == 0
+            ? 0
+            : (int)Math.Ceiling(totalItems / (double)pageSize);
+
+        return new PagedResult<InsuranceApplicationDto>(
+            items.Select(ToDto).ToArray(),
+            new Pagination(
+                page,
+                pageSize,
+                totalItems,
+                totalPages,
+                query.Status?.ToString(),
+                sort));
+    }
+
+    private static InsuranceApplicationDto ToDto(InsuranceApplication application) =>
+        new(
             application.Id,
             application.ApplicationNumber,
             application.CustomerName,
@@ -43,5 +79,4 @@ public sealed class ApplicationService(
             application.Premium,
             application.Status.ToString(),
             application.CreatedAt.ToUniversalTime());
-    }
 }

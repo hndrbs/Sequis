@@ -11,6 +11,17 @@ namespace Sequis.Api.Controllers;
 [Route("api/applications")]
 public sealed class ApplicationsController(IApplicationService applicationService) : ControllerBase
 {
+    /// <summary>Retrieves insurance applications with pagination.</summary>
+    [HttpGet]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<InsuranceApplicationDto>>>> GetAll(
+        [FromQuery] GetInsuranceApplicationsQuery query,
+        CancellationToken cancellationToken)
+    {
+        var result = await applicationService.GetAllAsync(query, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<InsuranceApplicationDto>>.Success(
+            result.Data,
+            result.Pagination));
+    }
 
     /// <summary>Creates a new insurance application.</summary>
     [HttpPost]

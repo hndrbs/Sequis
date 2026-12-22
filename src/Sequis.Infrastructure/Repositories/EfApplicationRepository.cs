@@ -11,9 +11,19 @@ public sealed class EfApplicationRepository(SequisDbContext context) : IApplicat
 {
     public Task<bool> ApplicationNumberExistsAsync(
         string applicationNumber,
+        Guid? excludedApplicationId,
         CancellationToken cancellationToken) =>
         context.InsuranceApplications.AnyAsync(
-            application => application.ApplicationNumber == applicationNumber,
+            application =>
+                application.ApplicationNumber == applicationNumber
+                && (excludedApplicationId == null || application.Id != excludedApplicationId),
+            cancellationToken);
+
+    public Task<InsuranceApplication?> FindByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken) =>
+        context.InsuranceApplications.FirstOrDefaultAsync(
+            application => application.Id == id && !application.IsDeleted,
             cancellationToken);
 
     public async Task AddApplicationAsync(
@@ -21,6 +31,19 @@ public sealed class EfApplicationRepository(SequisDbContext context) : IApplicat
         CancellationToken cancellationToken)
     {
         context.InsuranceApplications.Add(application);
+        await SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task UpdateAsync(
+        InsuranceApplication application,
+        CancellationToken cancellationToken)
+    {
+        context.InsuranceApplications.Update(application);
+        await SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
         try
         {
             await context.SaveChangesAsync(cancellationToken);

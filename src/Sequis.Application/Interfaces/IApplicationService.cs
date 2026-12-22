@@ -12,4 +12,19 @@ public interface IApplicationService
     Task<PagedResult<InsuranceApplicationDto>> GetAllAsync(
         GetInsuranceApplicationsQuery query,
         CancellationToken cancellationToken);
+
+    Task<InsuranceApplicationDto> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken);
+
+    Task<InsuranceApplicationDto> UpdateAsync(
+        Guid id,
+        UpdateInsuranceApplicationRequest request,
+        Guid updatedBy,
+        CancellationToken cancellationToken);
+
+    Task DeleteAsync(
+        Guid id,
+        Guid deletedBy,
+        CancellationToken cancellationToken);
 }

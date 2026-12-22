@@ -55,6 +55,64 @@ public sealed class ApplicationsControllerTests
     }
 
     [Fact]
+    public async Task GetById_returns_application_response()
+    {
+        var application = CreateApplication();
+        var service = new StubApplicationService(application);
+        var controller = CreateController(service, Guid.NewGuid());
+
+        var result = await controller.GetById(application.Id, CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var response = Assert.IsType<ApiResponse<InsuranceApplicationDto>>(ok.Value);
+        Assert.Equal(application, response.Data);
+        Assert.Equal(application.Id, service.RequestedId);
+    }
+
+    [Fact]
+    public async Task Update_returns_updated_application_response()
+    {
+        var application = CreateApplication();
+        var service = new StubApplicationService(application);
+        var userId = Guid.NewGuid();
+        var controller = CreateController(service, userId);
+        var request = new UpdateInsuranceApplicationRequest
+        {
+            ApplicationNumber = "APP-2026-0001",
+            CustomerName = "Bob Lim",
+            ProductCode = "HEALTH-02",
+            Premium = 2500m
+        };
+
+        var result = await controller.Update(
+            application.Id,
+            request,
+            CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var response = Assert.IsType<ApiResponse<InsuranceApplicationDto>>(ok.Value);
+        Assert.Equal(application, response.Data);
+        Assert.Equal(application.Id, service.RequestedId);
+        Assert.Same(request, service.UpdateRequest);
+        Assert.Equal(userId, service.UpdatedBy);
+    }
+
+    [Fact]
+    public async Task Delete_returns_no_content()
+    {
+        var application = CreateApplication();
+        var service = new StubApplicationService(application);
+        var userId = Guid.NewGuid();
+        var controller = CreateController(service, userId);
+
+        var result = await controller.Delete(application.Id, CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+        Assert.Equal(application.Id, service.RequestedId);
+        Assert.Equal(userId, service.DeletedBy);
+    }
+
+    [Fact]
     public async Task Create_returns_unauthorized_when_user_id_is_missing()
     {
         var service = new StubApplicationService(CreateApplication());
@@ -114,6 +172,10 @@ public sealed class ApplicationsControllerTests
         public CreateInsuranceApplicationRequest? Request { get; private set; }
         public Guid CreatedBy { get; private set; }
         public GetInsuranceApplicationsQuery? Query { get; private set; }
+        public Guid RequestedId { get; private set; }
+        public UpdateInsuranceApplicationRequest? UpdateRequest { get; private set; }
+        public Guid UpdatedBy { get; private set; }
+        public Guid DeletedBy { get; private set; }
         public PagedResult<InsuranceApplicationDto> PageResult { get; init; } = new(
             [],
             new Pagination(
@@ -140,6 +202,36 @@ public sealed class ApplicationsControllerTests
         {
             Query = query;
             return Task.FromResult(PageResult);
+        }
+
+        public Task<InsuranceApplicationDto> GetByIdAsync(
+            Guid id,
+            CancellationToken cancellationToken)
+        {
+            RequestedId = id;
+            return Task.FromResult(application);
+        }
+
+        public Task<InsuranceApplicationDto> UpdateAsync(
+            Guid id,
+            UpdateInsuranceApplicationRequest request,
+            Guid updatedBy,
+            CancellationToken cancellationToken)
+        {
+            RequestedId = id;
+            UpdateRequest = request;
+            UpdatedBy = updatedBy;
+            return Task.FromResult(application);
+        }
+
+        public Task DeleteAsync(
+            Guid id,
+            Guid deletedBy,
+            CancellationToken cancellationToken)
+        {
+            RequestedId = id;
+            DeletedBy = deletedBy;
+            return Task.CompletedTask;
         }
     }
 }

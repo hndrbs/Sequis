@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Sequis.Application.Exceptions;
+using Sequis.Domain;
 
 namespace Sequis.Api.Filters;
 
@@ -41,6 +42,16 @@ public sealed class ApiExceptionFilter : IExceptionFilter
                 "applicationNumber",
                 "Conflict",
                 "https://tools.ietf.org/html/rfc9110#section-15.5.10"),
+            InvalidApplicationStatusTransitionException => (
+                StatusCodes.Status400BadRequest,
+                "status",
+                "Bad Request",
+                "https://tools.ietf.org/html/rfc9110#section-15.5.1"),
+            ApplicationNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "id",
+                "Not Found",
+                "https://tools.ietf.org/html/rfc9110#section-15.5.5"),
             DuplicateUserNameException => (
                 StatusCodes.Status409Conflict,
                 "userName",

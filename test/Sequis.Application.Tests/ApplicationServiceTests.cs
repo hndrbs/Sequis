@@ -176,6 +176,252 @@ public sealed class ApplicationServiceTests
         Assert.Equal("createdAt desc", result.Pagination.Sort);
     }
 
+    [Fact]
+    public async Task GetByIdAsync_returns_application_details()
+    {
+        var fixture = new ApplicationFixture();
+        var stored = CreateStoredApplication(
+            "APP-2026-0001",
+            ApplicationFixture.Now,
+            ApplicationStatus.Submitted);
+        fixture.Repository.Applications.Add(stored);
+
+        var result = await fixture.Service.GetByIdAsync(stored.Id, CancellationToken.None);
+
+        Assert.Equal(stored.Id, result.Id);
+        Assert.Equal("APP-2026-0001", result.ApplicationNumber);
+        Assert.Equal("Alice Tan", result.CustomerName);
+        Assert.Equal("LIFE-01", result.ProductCode);
+        Assert.Equal(1000m, result.Premium);
+        Assert.Equal("Submitted", result.Status);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_throws_when_application_does_not_exist()
+    {
+        var fixture = new ApplicationFixture();
+
+        await Assert.ThrowsAsync<ApplicationNotFoundException>(() =>
+            fixture.Service.GetByIdAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_updates_application_and_audit_fields()
+    {
+        var fixture = new ApplicationFixture();
+        var stored = CreateStoredApplication(
+            "APP-2026-0001",
+            ApplicationFixture.Now.AddDays(-1),
+            ApplicationStatus.Submitted);
+        fixture.Repository.Applications.Add(stored);
+        var updatedBy = Guid.NewGuid();
+
+        var result = await fixture.Service.UpdateAsync(
+            stored.Id,
+            new UpdateInsuranceApplicationRequest
+            {
+                ApplicationNumber = " APP-2026-0099 ",
+                CustomerName = " Bob Lim ",
+                ProductCode = " HEALTH-02 ",
+                Premium = 2500.75m
+            },
+            updatedBy,
+            CancellationToken.None);
+
+        Assert.Equal("APP-2026-0099", stored.ApplicationNumber);
+        Assert.Equal("Bob Lim", stored.CustomerName);
+        Assert.Equal("HEALTH-02", stored.ProductCode);
+        Assert.Equal(2500.75m, stored.Premium);
+        Assert.Equal(updatedBy, stored.UpdatedBy);
+        Assert.Equal(ApplicationFixture.Now, stored.UpdatedAt);
+        Assert.Equal("APP-2026-0099", result.ApplicationNumber);
+        Assert.Equal("Bob Lim", result.CustomerName);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_rejects_duplicate_number_without_changing_application()
+    {
+        var fixture = new ApplicationFixture();
+        var first = CreateStoredApplication(
+            "APP-2026-0001",
+            ApplicationFixture.Now.AddDays(-2),
+            ApplicationStatus.Submitted);
+        var second = CreateStoredApplication(
+            "APP-2026-0002",
+            ApplicationFixture.Now.AddDays(-1),
+            ApplicationStatus.Submitted);
+        fixture.Repository.Applications.AddRange([first, second]);
+
+        await Assert.ThrowsAsync<DuplicateApplicationNumberException>(() =>
+            fixture.Service.UpdateAsync(
+                second.Id,
+                new UpdateInsuranceApplicationRequest
+                {
+                    ApplicationNumber = "APP-2026-0001",
+                    CustomerName = "Changed Name",
+                    ProductCode = "LIFE-02",
+                    Premium = 2000m
+                },
+                Guid.NewGuid(),
+                CancellationToken.None));
+
+        Assert.Equal("APP-2026-0002", second.ApplicationNumber);
+        Assert.Equal("Alice Tan", second.CustomerName);
+        Assert.Null(second.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_throws_when_application_does_not_exist()
+    {
+        var fixture = new ApplicationFixture();
+
+        await Assert.ThrowsAsync<ApplicationNotFoundException>(() =>
+            fixture.Service.UpdateAsync(
+                Guid.NewGuid(),
+                new UpdateInsuranceApplicationRequest
+                {
+                    ApplicationNumber = "APP-2026-0001",
+                    CustomerName = "Alice Tan",
+                    ProductCode = "LIFE-01",
+                    Premium = 1000m
+                },
+                Guid.NewGuid(),
+                CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(ApplicationStatus.Submitted, ApplicationStatus.Underwriting)]
+    [InlineData(ApplicationStatus.Underwriting, ApplicationStatus.Approved)]
+    [InlineData(ApplicationStatus.Underwriting, ApplicationStatus.Rejected)]
+    public async Task UpdateAsync_applies_valid_status_transition(
+        ApplicationStatus currentStatus,
+        ApplicationStatus nextStatus)
+    {
+        var fixture = new ApplicationFixture();
+        var stored = CreateStoredApplication(
+            "APP-2026-0001",
+            ApplicationFixture.Now.AddDays(-1),
+            currentStatus);
+        fixture.Repository.Applications.Add(stored);
+
+        var result = await fixture.Service.UpdateAsync(
+            stored.Id,
+            new UpdateInsuranceApplicationRequest
+            {
+                ApplicationNumber = "APP-2026-0001",
+                CustomerName = "Alice Tan",
+                ProductCode = "LIFE-01",
+                Premium = 1000m,
+                Status = nextStatus
+            },
+            Guid.NewGuid(),
+            CancellationToken.None);
+
+        Assert.Equal(nextStatus, stored.Status);
+        Assert.Equal(nextStatus.ToString(), result.Status);
+    }
+
+    [Theory]
+    [InlineData(ApplicationStatus.Submitted, ApplicationStatus.Approved)]
+    [InlineData(ApplicationStatus.Submitted, ApplicationStatus.Rejected)]
+    [InlineData(ApplicationStatus.Underwriting, ApplicationStatus.Submitted)]
+    [InlineData(ApplicationStatus.Approved, ApplicationStatus.Submitted)]
+    [InlineData(ApplicationStatus.Approved, ApplicationStatus.Underwriting)]
+    [InlineData(ApplicationStatus.Approved, ApplicationStatus.Rejected)]
+    [InlineData(ApplicationStatus.Rejected, ApplicationStatus.Submitted)]
+    [InlineData(ApplicationStatus.Rejected, ApplicationStatus.Underwriting)]
+    [InlineData(ApplicationStatus.Rejected, ApplicationStatus.Approved)]
+    public async Task UpdateAsync_rejects_invalid_status_transition_without_changes(
+        ApplicationStatus currentStatus,
+        ApplicationStatus nextStatus)
+    {
+        var fixture = new ApplicationFixture();
+        var stored = CreateStoredApplication(
+            "APP-2026-0001",
+            ApplicationFixture.Now.AddDays(-1),
+            currentStatus);
+        fixture.Repository.Applications.Add(stored);
+
+        await Assert.ThrowsAsync<InvalidApplicationStatusTransitionException>(() =>
+            fixture.Service.UpdateAsync(
+                stored.Id,
+                new UpdateInsuranceApplicationRequest
+                {
+                    ApplicationNumber = "APP-2026-0099",
+                    CustomerName = "Changed Name",
+                    ProductCode = "LIFE-02",
+                    Premium = 2000m,
+                    Status = nextStatus
+                },
+                Guid.NewGuid(),
+                CancellationToken.None));
+
+        Assert.Equal(currentStatus, stored.Status);
+        Assert.Equal("APP-2026-0001", stored.ApplicationNumber);
+        Assert.Equal("Alice Tan", stored.CustomerName);
+        Assert.Equal(1000m, stored.Premium);
+        Assert.Null(stored.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_allows_same_status()
+    {
+        var fixture = new ApplicationFixture();
+        var stored = CreateStoredApplication(
+            "APP-2026-0001",
+            ApplicationFixture.Now.AddDays(-1),
+            ApplicationStatus.Approved);
+        fixture.Repository.Applications.Add(stored);
+
+        var result = await fixture.Service.UpdateAsync(
+            stored.Id,
+            new UpdateInsuranceApplicationRequest
+            {
+                ApplicationNumber = "APP-2026-0001",
+                CustomerName = "Bob Lim",
+                ProductCode = "LIFE-01",
+                Premium = 1200m,
+                Status = ApplicationStatus.Approved
+            },
+            Guid.NewGuid(),
+            CancellationToken.None);
+
+        Assert.Equal(ApplicationStatus.Approved, stored.Status);
+        Assert.Equal("Bob Lim", stored.CustomerName);
+        Assert.Equal("Approved", result.Status);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_soft_deletes_application()
+    {
+        var fixture = new ApplicationFixture();
+        var stored = CreateStoredApplication(
+            "APP-2026-0001",
+            ApplicationFixture.Now,
+            ApplicationStatus.Submitted);
+        fixture.Repository.Applications.Add(stored);
+        var deletedBy = Guid.NewGuid();
+
+        await fixture.Service.DeleteAsync(stored.Id, deletedBy, CancellationToken.None);
+
+        Assert.True(stored.IsDeleted);
+        Assert.Equal(deletedBy, stored.UpdatedBy);
+        Assert.Equal(ApplicationFixture.Now, stored.UpdatedAt);
+        var page = await fixture.Service.GetAllAsync(
+            new GetInsuranceApplicationsQuery(),
+            CancellationToken.None);
+        Assert.Empty(page.Data);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_throws_when_application_does_not_exist()
+    {
+        var fixture = new ApplicationFixture();
+
+        await Assert.ThrowsAsync<ApplicationNotFoundException>(() =>
+            fixture.Service.DeleteAsync(Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None));
+    }
+
     private static CreateInsuranceApplicationRequest CreateRequest(string applicationNumber) =>
         new()
         {
@@ -188,18 +434,33 @@ public sealed class ApplicationServiceTests
     private static InsuranceApplication CreateStoredApplication(
         string applicationNumber,
         DateTimeOffset createdAt,
-        ApplicationStatus status) =>
-        new()
+        ApplicationStatus status)
+    {
+        var application = new InsuranceApplication
         {
             Id = Guid.NewGuid(),
             ApplicationNumber = applicationNumber,
             CustomerName = "Alice Tan",
             ProductCode = "LIFE-01",
             Premium = 1000m,
-            Status = status,
             CreatedBy = Guid.NewGuid(),
             CreatedAt = createdAt
         };
+
+        if (status is ApplicationStatus.Underwriting
+            or ApplicationStatus.Approved
+            or ApplicationStatus.Rejected)
+        {
+            application.ChangeStatus(ApplicationStatus.Underwriting);
+        }
+
+        if (status is ApplicationStatus.Approved or ApplicationStatus.Rejected)
+        {
+            application.ChangeStatus(status);
+        }
+
+        return application;
+    }
 
     private sealed class ApplicationFixture
     {
@@ -226,9 +487,17 @@ public sealed class ApplicationServiceTests
 
         public Task<bool> ApplicationNumberExistsAsync(
             string applicationNumber,
+            Guid? excludedApplicationId,
             CancellationToken cancellationToken) =>
             Task.FromResult(Applications.Any(application =>
-                application.ApplicationNumber == applicationNumber));
+                application.ApplicationNumber == applicationNumber
+                && (excludedApplicationId == null || application.Id != excludedApplicationId)));
+
+        public Task<InsuranceApplication?> FindByIdAsync(
+            Guid id,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(Applications.SingleOrDefault(application =>
+                application.Id == id && !application.IsDeleted));
 
         public Task AddApplicationAsync(
             InsuranceApplication application,
@@ -237,6 +506,11 @@ public sealed class ApplicationServiceTests
             Applications.Add(application);
             return Task.CompletedTask;
         }
+
+        public Task UpdateAsync(
+            InsuranceApplication application,
+            CancellationToken cancellationToken) =>
+            Task.CompletedTask;
 
         public Task<(IReadOnlyList<InsuranceApplication> Items, int TotalCount)> GetPagedAsync(
             int page,

@@ -224,5 +224,23 @@ public sealed class ApplicationRetrievalEndpointTests
             Query = query;
             return Task.FromResult(result);
         }
+
+        public Task<InsuranceApplicationDto> GetByIdAsync(
+            Guid id,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<InsuranceApplicationDto> UpdateAsync(
+            Guid id,
+            UpdateInsuranceApplicationRequest request,
+            Guid updatedBy,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task DeleteAsync(
+            Guid id,
+            Guid deletedBy,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 }

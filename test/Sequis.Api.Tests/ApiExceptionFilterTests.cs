@@ -1,5 +1,6 @@
 using System;
 using Sequis.Application.Exceptions;
+using Sequis.Domain;
 
 namespace Sequis.Api.Tests;
 
@@ -8,6 +9,14 @@ public sealed class ApiExceptionFilterTests
     public static TheoryData<Exception, int, string> Mappings => new()
     {
         { new DuplicateApplicationNumberException(), 409, "applicationNumber" },
+        {
+            new InvalidApplicationStatusTransitionException(
+                ApplicationStatus.Submitted,
+                ApplicationStatus.Approved),
+            400,
+            "status"
+        },
+        { new ApplicationNotFoundException(), 404, "id" },
         { new DuplicateUserNameException(), 409, "userName" },
         { new InvalidCredentialsException(), 401, "credentials" },
         { new InvalidRefreshTokenException(), 401, "refreshToken" }

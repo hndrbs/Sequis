@@ -87,6 +87,44 @@ public sealed class ApplicationRequestValidatorTests
         Assert.True(result.IsValid);
     }
 
+    [Fact]
+    public async Task Update_validator_accepts_valid_request()
+    {
+        var result = await new UpdateInsuranceApplicationRequestValidator().ValidateAsync(
+            new UpdateInsuranceApplicationRequest
+            {
+                ApplicationNumber = "APP-2026-0001",
+                CustomerName = "Alice Tan",
+                ProductCode = "LIFE-01",
+                Premium = 1500.50m
+            });
+
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("", "Alice Tan", "LIFE-01", 1000)]
+    [InlineData("APP-2026-0001", "", "LIFE-01", 1000)]
+    [InlineData("APP-2026-0001", "Alice Tan", "", 1000)]
+    [InlineData("APP-2026-0001", "Alice Tan", "LIFE-01", 0)]
+    public async Task Update_validator_rejects_invalid_request(
+        string applicationNumber,
+        string customerName,
+        string productCode,
+        decimal premium)
+    {
+        var result = await new UpdateInsuranceApplicationRequestValidator().ValidateAsync(
+            new UpdateInsuranceApplicationRequest
+            {
+                ApplicationNumber = applicationNumber,
+                CustomerName = customerName,
+                ProductCode = productCode,
+                Premium = premium
+            });
+
+        Assert.False(result.IsValid);
+    }
+
     [Theory]
     [InlineData(0, null, null, "Page")]
     [InlineData(1, 0, null, "Items")]

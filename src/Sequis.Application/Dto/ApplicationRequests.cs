@@ -10,6 +10,15 @@ public sealed record CreateInsuranceApplicationRequest
     public decimal Premium { get; init; }
 }
 
+public sealed record UpdateInsuranceApplicationRequest
+{
+    public string ApplicationNumber { get; init; } = string.Empty;
+    public string CustomerName { get; init; } = string.Empty;
+    public string ProductCode { get; init; } = string.Empty;
+    public decimal Premium { get; init; }
+    public ApplicationStatus? Status { get; init; }
+}
+
 public sealed class GetInsuranceApplicationsQuery : PagedQuery
 {
     public ApplicationStatus? Status { get; set; }

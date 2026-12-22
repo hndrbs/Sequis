@@ -24,6 +24,7 @@ using Sequis.Infrastructure.Services;
 DotNetEnv.Env.NoClobber().TraversePath().Load();
 
 const string ProblemJsonContentType = "application/problem+json";
+const string CorsPolicyName = "Default";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -110,6 +111,7 @@ var userRateLimitPermitLimit = builder.Configuration.GetValue(
 var userRateLimitWindowSeconds = builder.Configuration.GetValue(
     "RateLimiting:User:WindowSeconds",
     60);
+var corsAllowedOrigins = GetCorsAllowedOrigins(builder.Configuration);
 
 if (maxImageSizeBytes <= 0)
 {
@@ -149,6 +151,22 @@ builder.Services.AddScoped<IApplicationImageService>(provider =>
         provider.GetRequiredService<TimeProvider>(),
         maxImageSizeBytes));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(CorsPolicyName, policy =>
+    {
+        if (corsAllowedOrigins.Contains("*", StringComparer.Ordinal))
+        {
+            policy.AllowAnyOrigin();
+        }
+        else
+        {
+            policy.WithOrigins(corsAllowedOrigins);
+        }
+
+        policy.AllowAnyHeader().AllowAnyMethod();
+    });
+});
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -262,6 +280,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseCors(CorsPolicyName);
+
 app.UseStatusCodePages(async context =>
 {
     var httpContext = context.HttpContext;
@@ -287,3 +307,20 @@ app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();
+
+static string[] GetCorsAllowedOrigins(IConfiguration configuration)
+{
+    var section = configuration.GetSection("Cors:AllowedOrigins");
+    var origins = section.GetChildren().Any()
+        ? section.Get<string[]>()
+        : section.Value?.Split(
+            [',', ';'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    origins = origins?
+        .Where(origin => !string.IsNullOrWhiteSpace(origin))
+        .Select(origin => origin.Trim())
+        .ToArray();
+
+    return origins is { Length: > 0 } ? origins : ["*"];
+}

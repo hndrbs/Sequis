@@ -72,6 +72,9 @@ public sealed class ApplicationService(
                 sort));
     }
 
+    public Task<ApplicationSummaryDto> GetSummaryAsync(CancellationToken cancellationToken) =>
+        repository.GetSummaryAsync(cancellationToken);
+
     public async Task<InsuranceApplicationDto> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken)

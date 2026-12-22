@@ -83,6 +83,30 @@ public sealed class ApplicationRetrievalEndpointTests
     }
 
     [Fact]
+    public async Task Get_application_summary_returns_status_counts()
+    {
+        var service = new StubApplicationService(
+            new PagedResult<InsuranceApplicationDto>(
+                [],
+                new Pagination(1, 10, 0, 0, null, "createdAt desc")))
+        {
+            Summary = new ApplicationSummaryDto(12, 4, 6, 2)
+        };
+        await using var factory = CreateFactory(service);
+        using var client = CreateAuthenticatedClient(factory, Guid.NewGuid());
+
+        var response = await client.GetAsync("/api/applications/summary");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var data = body.RootElement.GetProperty("data");
+        Assert.Equal(12, data.GetProperty("totalCount").GetInt32());
+        Assert.Equal(4, data.GetProperty("approvedCount").GetInt32());
+        Assert.Equal(6, data.GetProperty("submittedCount").GetInt32());
+        Assert.Equal(2, data.GetProperty("rejectedCount").GetInt32());
+    }
+
+    [Fact]
     public async Task Get_applications_with_invalid_pagination_returns_400_validation_errors()
     {
         var service = new StubApplicationService(
@@ -189,6 +213,7 @@ public sealed class ApplicationRetrievalEndpointTests
         : IApplicationService
     {
         public GetInsuranceApplicationsQuery? Query { get; private set; }
+        public ApplicationSummaryDto? Summary { get; init; }
 
         public Task<InsuranceApplicationDto> CreateAsync(
             CreateInsuranceApplicationRequest request,
@@ -203,6 +228,10 @@ public sealed class ApplicationRetrievalEndpointTests
             Query = query;
             return Task.FromResult(result);
         }
+
+        public Task<ApplicationSummaryDto> GetSummaryAsync(
+            CancellationToken cancellationToken) =>
+            Task.FromResult(Summary ?? throw new NotSupportedException());
 
         public Task<InsuranceApplicationDto> GetByIdAsync(
             Guid id,

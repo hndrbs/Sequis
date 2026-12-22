@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Sequis.Application.Dto;
 using Sequis.Application.Exceptions;
 using Sequis.Application.Interfaces;
 using Sequis.Domain;
@@ -86,5 +87,22 @@ public sealed class EfApplicationRepository(SequisDbContext context) : IApplicat
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);
+    }
+
+    public async Task<ApplicationSummaryDto> GetSummaryAsync(
+        CancellationToken cancellationToken)
+    {
+        var summary = await context.InsuranceApplications
+            .AsNoTracking()
+            .Where(application => !application.IsDeleted)
+            .GroupBy(_ => 1)
+            .Select(group => new ApplicationSummaryDto(
+                group.Count(),
+                group.Count(application => application.Status == ApplicationStatus.Approved),
+                group.Count(application => application.Status == ApplicationStatus.Submitted),
+                group.Count(application => application.Status == ApplicationStatus.Rejected)))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return summary ?? new ApplicationSummaryDto(0, 0, 0, 0);
     }
 }

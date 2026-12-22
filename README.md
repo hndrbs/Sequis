@@ -77,12 +77,14 @@ Common optional variables:
 | `RateLimiting__Auth__WindowSeconds` | `60` | Auth rate-limit window. |
 | `RateLimiting__User__PermitLimit` | `60` | Authenticated user requests allowed per window. |
 | `RateLimiting__User__WindowSeconds` | `60` | User rate-limit window. |
+| `Cors__AllowedOrigins` | `*` | Allowed CORS origins, comma-separated. Use `*` to allow any origin. |
 | `ASPNETCORE_ENVIRONMENT` | `Development` | Set to `Production` to disable Swagger. |
 
 ## API Endpoints
 
 - `POST /api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`
 - `GET /api/applications`, `POST /api/applications`
+- `GET /api/applications/summary` returns `totalCount`, `approvedCount`, `submittedCount`, and `rejectedCount`
 - `GET /api/applications/{id}`, `PUT /api/applications/{id}`, `DELETE /api/applications/{id}`
 - `GET /api/applications/{id}/images`, `POST /api/applications/{id}/images`
 - `GET /api/images/{imageId}`, `DELETE /api/images/{imageId}`

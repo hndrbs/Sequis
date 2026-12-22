@@ -330,6 +330,10 @@ public sealed class ApplicationByIdEndpointTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<ApplicationSummaryDto> GetSummaryAsync(
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<InsuranceApplicationDto> GetByIdAsync(
             Guid id,
             CancellationToken cancellationToken)

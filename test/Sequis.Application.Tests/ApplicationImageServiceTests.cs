@@ -335,6 +335,9 @@ public sealed class ApplicationImageServiceTests
             bool sortDescending,
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task<ApplicationSummaryDto> GetSummaryAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class InMemoryApplicationImageRepository : IApplicationImageRepository

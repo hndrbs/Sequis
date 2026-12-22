@@ -9,6 +9,12 @@ public sealed record InsuranceApplicationDto(
     string Status,
     DateTimeOffset CreatedAt);
 
+public sealed record ApplicationSummaryDto(
+    int TotalCount,
+    int ApprovedCount,
+    int SubmittedCount,
+    int RejectedCount);
+
 public sealed record ApplicationImageDto(
     Guid Id,
     Guid ApplicationId,

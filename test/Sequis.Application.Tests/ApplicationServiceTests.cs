@@ -158,6 +158,44 @@ public sealed class ApplicationServiceTests
     }
 
     [Fact]
+    public async Task GetSummaryAsync_counts_active_applications_by_status()
+    {
+        var fixture = new ApplicationFixture();
+        var deleted = CreateStoredApplication(
+            "APP-2026-0005",
+            ApplicationFixture.Now,
+            ApplicationStatus.Submitted);
+        deleted.IsDeleted = true;
+        fixture.Repository.Applications.AddRange(
+        [
+            CreateStoredApplication(
+                "APP-2026-0001",
+                ApplicationFixture.Now,
+                ApplicationStatus.Submitted),
+            CreateStoredApplication(
+                "APP-2026-0002",
+                ApplicationFixture.Now,
+                ApplicationStatus.Approved),
+            CreateStoredApplication(
+                "APP-2026-0003",
+                ApplicationFixture.Now,
+                ApplicationStatus.Rejected),
+            CreateStoredApplication(
+                "APP-2026-0004",
+                ApplicationFixture.Now,
+                ApplicationStatus.Underwriting),
+            deleted
+        ]);
+
+        var summary = await fixture.Service.GetSummaryAsync(CancellationToken.None);
+
+        Assert.Equal(4, summary.TotalCount);
+        Assert.Equal(1, summary.ApprovedCount);
+        Assert.Equal(1, summary.SubmittedCount);
+        Assert.Equal(1, summary.RejectedCount);
+    }
+
+    [Fact]
     public async Task GetByIdAsync_returns_application_details()
     {
         var fixture = new ApplicationFixture();
@@ -514,6 +552,16 @@ public sealed class ApplicationServiceTests
                 .ToArray();
 
             return Task.FromResult<(IReadOnlyList<InsuranceApplication>, int)>((items, totalCount));
+        }
+
+        public Task<ApplicationSummaryDto> GetSummaryAsync(CancellationToken cancellationToken)
+        {
+            var active = Applications.Where(application => !application.IsDeleted).ToArray();
+            return Task.FromResult(new ApplicationSummaryDto(
+                active.Length,
+                active.Count(application => application.Status == ApplicationStatus.Approved),
+                active.Count(application => application.Status == ApplicationStatus.Submitted),
+                active.Count(application => application.Status == ApplicationStatus.Rejected)));
         }
     }
 }

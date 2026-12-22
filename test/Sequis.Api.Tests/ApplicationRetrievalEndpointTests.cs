@@ -34,7 +34,7 @@ public sealed class ApplicationRetrievalEndpointTests
         using var client = CreateAuthenticatedClient(factory, Guid.NewGuid());
 
         var response = await client.GetAsync(
-            "/api/applications?page=2&items=5&status=Approved&sort=CreatedAtAsc");
+            "/api/applications?page=2&pageSize=5&status=Approved&sort=CreatedAtAsc");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -52,7 +52,7 @@ public sealed class ApplicationRetrievalEndpointTests
 
         Assert.NotNull(service.Query);
         Assert.Equal(2, service.Query!.Page);
-        Assert.Equal(5, service.Query.Items);
+        Assert.Equal(5, service.Query.PageSize);
         Assert.Equal(ApplicationStatus.Approved, service.Query.Status);
         Assert.Equal(ApplicationSort.CreatedAtAsc, service.Query.Sort);
     }
@@ -92,7 +92,7 @@ public sealed class ApplicationRetrievalEndpointTests
         await using var factory = CreateFactory(service);
         using var client = CreateAuthenticatedClient(factory, Guid.NewGuid());
 
-        var response = await client.GetAsync("/api/applications?page=0&items=101");
+        var response = await client.GetAsync("/api/applications?page=0&pageSize=101");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(
@@ -101,7 +101,7 @@ public sealed class ApplicationRetrievalEndpointTests
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var errors = body.RootElement.GetProperty("errors");
         Assert.True(errors.TryGetProperty("page", out _));
-        Assert.True(errors.TryGetProperty("items", out _));
+        Assert.True(errors.TryGetProperty("pageSize", out _));
         Assert.Null(service.Query);
     }
 

@@ -124,12 +124,10 @@ public sealed class ApplicationRequestValidatorTests
     }
 
     [Theory]
-    [InlineData(0, null, null, "Page")]
-    [InlineData(1, 0, null, "Items")]
-    [InlineData(1, null, 101, "PageSize")]
+    [InlineData(0, null, "Page")]
+    [InlineData(1, 101, "PageSize")]
     public async Task Query_validator_rejects_invalid_pagination(
         int page,
-        int? items,
         int? pageSize,
         string expectedProperty)
     {
@@ -137,7 +135,6 @@ public sealed class ApplicationRequestValidatorTests
             new GetInsuranceApplicationsQuery
             {
                 Page = page,
-                Items = items,
                 PageSize = pageSize
             });
 

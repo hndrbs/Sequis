@@ -85,7 +85,7 @@ public sealed class ApplicationServiceTests
             new GetInsuranceApplicationsQuery
             {
                 Page = 1,
-                Items = 2,
+                PageSize = 2,
                 Sort = ApplicationSort.CreatedAtDesc
             },
             CancellationToken.None);

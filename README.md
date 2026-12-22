@@ -70,9 +70,6 @@ Common optional variables:
 | `Jwt__AccessTokenMinutes` | `5` | Access token lifetime. |
 | `Jwt__RefreshTokenDays` | `7` | Refresh token lifetime. |
 | `Database__MigrateOnStartup` | `false` | Run migrations on startup. Compose defaults this to `true`. |
-| `Uploads__ImageMaxFileSizeBytes` | `5242880` | Maximum image upload size. |
-| `Pagination__DefaultPageSize` | `10` | Default page size. |
-| `Pagination__MaxPageSize` | `100` | Maximum page size. |
 | `RateLimiting__Auth__PermitLimit` | `10` | Auth requests allowed per window. |
 | `RateLimiting__Auth__WindowSeconds` | `60` | Auth rate-limit window. |
 | `RateLimiting__User__PermitLimit` | `60` | Authenticated user requests allowed per window. |
@@ -89,7 +86,7 @@ Common optional variables:
 - `GET /api/applications/{id}/images`, `POST /api/applications/{id}/images`
 - `GET /api/images/{imageId}`, `DELETE /api/images/{imageId}`
 
-All endpoints except `/api/auth/*` require `Authorization: Bearer <accessToken>`. Images must be JPEG or PNG and fit within the configured upload limit. Errors use RFC 7807 problem details.
+All endpoints except `/api/auth/*` require `Authorization: Bearer <accessToken>`. Images must be JPEG or PNG and must not exceed 5 MB. Errors use RFC 7807 problem details.
 
 ## Tests
 

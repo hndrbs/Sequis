@@ -13,15 +13,17 @@ public sealed class AuthServiceTests
     {
         var fixture = new AuthFixture();
 
+        var before = DateTimeOffset.UtcNow;
         var result = await fixture.Service.RegisterAsync(
             "  Alice ",
             "a-strong-password",
             CancellationToken.None);
+        var after = DateTimeOffset.UtcNow;
 
         var user = Assert.Single(fixture.Repository.Users);
         Assert.Equal("Alice", user.UserName);
         Assert.Equal("hashed:a-strong-password", user.PasswordHash);
-        Assert.Equal(AuthFixture.Now, user.CreatedAt);
+        Assert.InRange(user.CreatedAt, before, after);
         Assert.Equal(user.Id, result.Id);
         Assert.Equal("Alice", result.UserName);
         Assert.Empty(fixture.Repository.Tokens);
@@ -174,7 +176,7 @@ public sealed class AuthServiceTests
     {
         var fixture = new AuthFixture();
         var initial = await fixture.RegisterAndLoginAsync();
-        fixture.Repository.Tokens[0].ExpiresAt = AuthFixture.Now.AddSeconds(-1);
+        fixture.Repository.Tokens[0].ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1);
 
         await Assert.ThrowsAsync<InvalidRefreshTokenException>(() =>
             fixture.Service.RefreshAsync(initial.RefreshToken, CancellationToken.None));
@@ -182,9 +184,6 @@ public sealed class AuthServiceTests
 
     private sealed class AuthFixture
     {
-        public static readonly DateTimeOffset Now =
-            new(2026, 12, 22, 3, 0, 0, TimeSpan.Zero);
-
         public InMemoryAuthRepository Repository { get; } = new();
         public AuthService Service { get; }
 
@@ -193,8 +192,7 @@ public sealed class AuthServiceTests
             Service = new AuthService(
                 Repository,
                 new FakePasswordService(),
-                new FakeTokenService(),
-                new FixedTimeProvider(Now));
+                new FakeTokenService());
         }
 
         public async Task<AuthTokens> RegisterAndLoginAsync()
@@ -208,11 +206,6 @@ public sealed class AuthServiceTests
                 "a-strong-password",
                 CancellationToken.None);
         }
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class InMemoryAuthRepository : IAuthRepository

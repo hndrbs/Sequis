@@ -20,7 +20,4 @@ services:
       RateLimiting__Auth__WindowSeconds: ${RateLimiting__Auth__WindowSeconds:-60}
       RateLimiting__User__PermitLimit: ${RateLimiting__User__PermitLimit:-60}
       RateLimiting__User__WindowSeconds: ${RateLimiting__User__WindowSeconds:-60}
-      Uploads__ImageMaxFileSizeBytes: ${Uploads__ImageMaxFileSizeBytes:-5242880}
-      Pagination__DefaultPageSize: ${Pagination__DefaultPageSize:-10}
-      Pagination__MaxPageSize: ${Pagination__MaxPageSize:-100}
       Cors__AllowedOrigins: ${Cors__AllowedOrigins:-*}

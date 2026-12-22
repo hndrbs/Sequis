@@ -7,14 +7,9 @@ namespace Sequis.Application.Services;
 
 public sealed class ApplicationImageService(
     IApplicationRepository applicationRepository,
-    IApplicationImageRepository imageRepository,
-    TimeProvider timeProvider,
-    long maxImageSizeBytes = ApplicationImageService.DefaultMaxImageSizeBytes) : IApplicationImageService
+    IApplicationImageRepository imageRepository) : IApplicationImageService
 {
-    public const long DefaultMaxImageSizeBytes = 5 * 1024 * 1024;
-    private readonly long _maxImageSizeBytes = maxImageSizeBytes > 0
-        ? maxImageSizeBytes
-        : throw new InvalidOperationException("Image upload settings are invalid.");
+    public const long MaxImageSizeBytes = 5 * 1024 * 1024;
     private static readonly byte[] JpegSignature = [0xFF, 0xD8, 0xFF];
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -27,7 +22,7 @@ public sealed class ApplicationImageService(
         var application = await applicationRepository.FindByIdAsync(applicationId, cancellationToken)
             ?? throw new ApplicationNotFoundException();
 
-        if (request.Content.Length > _maxImageSizeBytes)
+        if (request.Content.Length > MaxImageSizeBytes)
         {
             throw new ImageTooLargeException();
         }
@@ -44,7 +39,7 @@ public sealed class ApplicationImageService(
             Content = request.Content,
             ApplicationId = application.Id,
             CreatedBy = uploadedBy,
-            CreatedAt = timeProvider.GetUtcNow()
+            CreatedAt = DateTimeOffset.UtcNow
         };
         await imageRepository.AddAsync(image, cancellationToken);
 

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sequis.Api.Contracts;
 using Sequis.Api.Extensions;
 using Sequis.Application.Dto;
+using Sequis.Application.Exceptions;
 using Sequis.Application.Interfaces;
 
 namespace Sequis.Api.Controllers;
@@ -9,7 +10,9 @@ namespace Sequis.Api.Controllers;
 /// <summary>Handles insurance application requests.</summary>
 [ApiController]
 [Route("api/applications")]
-public sealed class ApplicationsController(IApplicationService applicationService) : ControllerBase
+public sealed class ApplicationsController(
+    IApplicationService applicationService,
+    IApplicationImageService applicationImageService) : ControllerBase
 {
     /// <summary>Retrieves insurance applications with pagination.</summary>
     [HttpGet]
@@ -86,5 +89,49 @@ public sealed class ApplicationsController(IApplicationService applicationServic
 
         await applicationService.DeleteAsync(id, userId, cancellationToken);
         return NoContent();
+    }
+
+    /// <summary>Retrieves image metadata for an insurance application.</summary>
+    [HttpGet("{id:guid}/images")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<ApplicationImageDto>>>> GetImages(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var images = await applicationImageService.GetImagesAsync(id, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<ApplicationImageDto>>.Success(images));
+    }
+
+    /// <summary>Uploads an image for an insurance application.</summary>
+    [HttpPost("{id:guid}/images")]
+    public async Task<ActionResult<ApiResponse<ApplicationImageDto>>> UploadImage(
+        Guid id,
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        if (!User.TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        if (file is null || file.Length == 0)
+        {
+            throw new UnsupportedImageFormatException(
+                "No file was uploaded. Send a non-empty file in the multipart/form-data field 'file'.");
+        }
+
+        using var memoryStream = new MemoryStream();
+        await file.CopyToAsync(memoryStream, cancellationToken);
+        var image = await applicationImageService.UploadImageAsync(
+            id,
+            new UploadApplicationImageRequest
+            {
+                FileName = Path.GetFileName(file.FileName),
+                Content = memoryStream.ToArray()
+            },
+            userId,
+            cancellationToken);
+        return StatusCode(
+            StatusCodes.Status201Created,
+            ApiResponse<ApplicationImageDto>.Success(image));
     }
 }

@@ -38,8 +38,6 @@ public sealed class SequisDbContextTests
             "created_by",
             image.FindProperty(nameof(ApplicationImage.CreatedBy))!.GetColumnName(imageTable));
         Assert.False(image.FindProperty(nameof(ApplicationImage.CreatedAt))!.IsNullable);
-        Assert.True(image.FindProperty(nameof(ApplicationImage.UpdatedBy))!.IsNullable);
-        Assert.True(image.FindProperty(nameof(ApplicationImage.UpdatedAt))!.IsNullable);
 
         var user = context.Model.FindEntityType(typeof(User))!;
         var userName = user.FindProperty(nameof(User.UserName))!;

@@ -17,6 +17,9 @@ public sealed class ApiExceptionFilterTests
             "status"
         },
         { new ApplicationNotFoundException(), 404, "id" },
+        { new ApplicationImageNotFoundException(), 404, "imageId" },
+        { new UnsupportedImageFormatException(), 400, "file" },
+        { new ImageTooLargeException(), 413, "file" },
         { new DuplicateUserNameException(), 409, "userName" },
         { new InvalidCredentialsException(), 401, "credentials" },
         { new InvalidRefreshTokenException(), 401, "refreshToken" }

@@ -113,10 +113,35 @@ public sealed class ApplicationsControllerTests
     }
 
     [Fact]
+    public async Task GetImages_returns_image_metadata_response()
+    {
+        var applicationId = Guid.NewGuid();
+        var images = new List<ApplicationImageDto>
+        {
+            new(
+                Guid.NewGuid(),
+                applicationId,
+                "photo.png",
+                "image/png",
+                DateTimeOffset.UtcNow)
+        };
+        var applicationService = new StubApplicationService(CreateApplication());
+        var imageService = new StubApplicationImageService { Images = images };
+        var controller = new ApplicationsController(applicationService, imageService);
+
+        var result = await controller.GetImages(applicationId, CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var response = Assert.IsType<ApiResponse<IReadOnlyList<ApplicationImageDto>>>(ok.Value);
+        Assert.Equal(images, response.Data);
+        Assert.Equal(applicationId, imageService.RequestedApplicationId);
+    }
+
+    [Fact]
     public async Task Create_returns_unauthorized_when_user_id_is_missing()
     {
         var service = new StubApplicationService(CreateApplication());
-        var controller = new ApplicationsController(service)
+        var controller = new ApplicationsController(service, new StubApplicationImageService())
         {
             ControllerContext = new ControllerContext
             {
@@ -135,7 +160,7 @@ public sealed class ApplicationsControllerTests
         Guid userId)
     {
         var identity = new ClaimsIdentity([new Claim("sub", userId.ToString())], "Test");
-        return new ApplicationsController(service)
+        return new ApplicationsController(service, new StubApplicationImageService())
         {
             ControllerContext = new ControllerContext
             {
@@ -233,5 +258,36 @@ public sealed class ApplicationsControllerTests
             DeletedBy = deletedBy;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class StubApplicationImageService : IApplicationImageService
+    {
+        public Guid RequestedApplicationId { get; private set; }
+        public IReadOnlyList<ApplicationImageDto> Images { get; init; } = [];
+
+        public Task<ApplicationImageDto> UploadImageAsync(
+            Guid applicationId,
+            UploadApplicationImageRequest request,
+            Guid uploadedBy,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<ApplicationImageDto>> GetImagesAsync(
+            Guid applicationId,
+            CancellationToken cancellationToken)
+        {
+            RequestedApplicationId = applicationId;
+            return Task.FromResult(Images);
+        }
+
+        public Task<ApplicationImageContentDto> GetImageAsync(
+            Guid imageId,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task DeleteImageAsync(
+            Guid imageId,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 }

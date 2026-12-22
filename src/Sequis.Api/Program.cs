@@ -94,6 +94,7 @@ builder.Services.AddSingleton<ITokenService>(
         TimeSpan.FromDays(refreshTokenDays)));
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IApplicationService, ApplicationService>();
+builder.Services.AddScoped<IApplicationImageService, ApplicationImageService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -208,5 +209,3 @@ app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();
-
-public partial class Program;

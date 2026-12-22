@@ -52,6 +52,21 @@ public sealed class ApiExceptionFilter : IExceptionFilter
                 "id",
                 "Not Found",
                 "https://tools.ietf.org/html/rfc9110#section-15.5.5"),
+            ApplicationImageNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "imageId",
+                "Not Found",
+                "https://tools.ietf.org/html/rfc9110#section-15.5.5"),
+            UnsupportedImageFormatException => (
+                StatusCodes.Status400BadRequest,
+                "file",
+                "Bad Request",
+                "https://tools.ietf.org/html/rfc9110#section-15.5.1"),
+            ImageTooLargeException => (
+                StatusCodes.Status413PayloadTooLarge,
+                "file",
+                "Payload Too Large",
+                "https://tools.ietf.org/html/rfc9110#section-15.5.14"),
             DuplicateUserNameException => (
                 StatusCodes.Status409Conflict,
                 "userName",

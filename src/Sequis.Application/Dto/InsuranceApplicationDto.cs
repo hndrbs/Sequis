@@ -9,6 +9,20 @@ public sealed record InsuranceApplicationDto(
     string Status,
     DateTimeOffset CreatedAt);
 
+public sealed record ApplicationImageDto(
+    Guid Id,
+    Guid ApplicationId,
+    string FileName,
+    string ContentType,
+    DateTimeOffset CreatedAt);
+
+public sealed record ApplicationImageContentDto(
+    Guid Id,
+    Guid ApplicationId,
+    string FileName,
+    string ContentType,
+    byte[] Content);
+
 public sealed record Pagination(
     int Page,
     int PageSize,

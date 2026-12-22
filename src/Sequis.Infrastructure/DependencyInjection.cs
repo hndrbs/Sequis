@@ -18,6 +18,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddDbContext<SequisDbContext>(options => options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
         services.AddScoped<IAuthRepository, EfAuthRepository>();
         services.AddScoped<IApplicationRepository, EfApplicationRepository>();
+        services.AddScoped<IApplicationImageRepository, EfApplicationImageRepository>();
         services.AddSingleton<IPasswordService, AspNetPasswordService>();
 
         return services;

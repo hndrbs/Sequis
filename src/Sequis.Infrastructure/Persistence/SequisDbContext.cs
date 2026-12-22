@@ -40,10 +40,14 @@ public class SequisDbContext(DbContextOptions<SequisDbContext> options) : DbCont
         
         });
 
-        modelBuilder.Entity<ApplicationImage>()
-            .HasOne(image => image.Application)
-            .WithMany()
-            .HasForeignKey(image => image.ApplicationId);
+        modelBuilder.Entity<ApplicationImage>(image =>
+        {
+            image.Property(item => item.Content)
+                .IsRequired();
+            image.HasOne(item => item.Application)
+                .WithMany()
+                .HasForeignKey(item => item.ApplicationId);
+        });
 
         modelBuilder.Entity<RefreshToken>(refreshToken =>
         {

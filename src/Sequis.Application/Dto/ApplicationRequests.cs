@@ -19,6 +19,12 @@ public sealed record UpdateInsuranceApplicationRequest
     public ApplicationStatus? Status { get; init; }
 }
 
+public sealed record UploadApplicationImageRequest
+{
+    public required string FileName { get; init; }
+    public required byte[] Content { get; init; }
+}
+
 public sealed class GetInsuranceApplicationsQuery : PagedQuery
 {
     public ApplicationStatus? Status { get; set; }

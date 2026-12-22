@@ -54,9 +54,12 @@ dotnet ef database update --project src/Sequis.Infrastructure
 
 ## Logging
 
-Serilog writes to the console and to daily rolling files under `logs/` (`logs/sequis-YYYYMMDD.log`), keeping 7 files with a 10 MB size limit per file.
+Serilog writes to the console and to daily rolling files (`sequis-YYYYMMDD.log`), keeping 7 files with a 10 MB size limit per file.
 
-With Docker Compose, the host `./logs` directory is mounted to `/app/logs`. Set `HOST_UID` and `HOST_GID` in `.env` to your host user IDs if they are not `1000`.
+- Local `dotnet run`: `src/Sequis.Api/logs/`
+- Docker Compose: host `./logs` mounted to `/app/logs`
+
+Set `HOST_UID` and `HOST_GID` in `.env` for Docker Compose if your host user IDs are not `1000`.
 
 ## Configuration
 

@@ -480,3 +480,8 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Application logs
+!logs/
+logs/*
+!logs/.gitkeep

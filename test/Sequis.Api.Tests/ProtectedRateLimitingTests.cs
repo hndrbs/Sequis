@@ -121,6 +121,10 @@ public sealed class ProtectedRateLimitingTests
                 [],
                 new Pagination(1, 10, 0, 0, null, "createdAt desc")));
 
+        public Task<ApplicationSummaryDto> GetSummaryAsync(
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<InsuranceApplicationDto> GetByIdAsync(
             Guid id,
             CancellationToken cancellationToken) =>

@@ -26,6 +26,15 @@ public sealed class ApplicationsController(
             result.Pagination));
     }
 
+    /// <summary>Retrieves counts of insurance applications by status.</summary>
+    [HttpGet("summary")]
+    public async Task<ActionResult<ApiResponse<ApplicationSummaryDto>>> GetSummary(
+        CancellationToken cancellationToken)
+    {
+        var summary = await applicationService.GetSummaryAsync(cancellationToken);
+        return Ok(ApiResponse<ApplicationSummaryDto>.Success(summary));
+    }
+
     /// <summary>Retrieves an insurance application by ID.</summary>
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<InsuranceApplicationDto>>> GetById(

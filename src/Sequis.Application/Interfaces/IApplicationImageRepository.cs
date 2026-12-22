@@ -1,3 +1,4 @@
+using Sequis.Application.Dto;
 using Sequis.Domain;
 
 namespace Sequis.Application.Interfaces;
@@ -8,7 +9,7 @@ public interface IApplicationImageRepository
         ApplicationImage image,
         CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<ApplicationImage>> GetByApplicationIdAsync(
+    Task<IReadOnlyList<ApplicationImageDto>> GetByApplicationIdAsync(
         Guid applicationId,
         CancellationToken cancellationToken);
 
@@ -16,7 +17,7 @@ public interface IApplicationImageRepository
         Guid imageId,
         CancellationToken cancellationToken);
 
-    Task DeleteAsync(
-        ApplicationImage image,
+    Task<bool> DeleteAsync(
+        Guid imageId,
         CancellationToken cancellationToken);
 }

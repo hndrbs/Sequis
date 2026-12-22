@@ -14,6 +14,7 @@ public sealed class ApplicationServiceTests
         var fixture = new ApplicationFixture();
         var createdBy = Guid.NewGuid();
 
+        var before = DateTimeOffset.UtcNow;
         var result = await fixture.Service.CreateAsync(
             new CreateInsuranceApplicationRequest
             {
@@ -24,6 +25,7 @@ public sealed class ApplicationServiceTests
             },
             createdBy,
             CancellationToken.None);
+        var after = DateTimeOffset.UtcNow;
 
         var application = Assert.Single(fixture.Repository.Applications);
         Assert.NotEqual(Guid.Empty, application.Id);
@@ -34,7 +36,7 @@ public sealed class ApplicationServiceTests
         Assert.Equal(1500.50m, application.Premium);
         Assert.Equal(ApplicationStatus.Submitted, application.Status);
         Assert.Equal(createdBy, application.CreatedBy);
-        Assert.Equal(ApplicationFixture.Now, application.CreatedAt);
+        Assert.InRange(application.CreatedAt, before, after);
         Assert.Equal("Submitted", result.Status);
         Assert.Equal(application.Id, result.Id);
     }
@@ -158,6 +160,44 @@ public sealed class ApplicationServiceTests
     }
 
     [Fact]
+    public async Task GetSummaryAsync_counts_active_applications_by_status()
+    {
+        var fixture = new ApplicationFixture();
+        var deleted = CreateStoredApplication(
+            "APP-2026-0005",
+            ApplicationFixture.Now,
+            ApplicationStatus.Submitted);
+        deleted.IsDeleted = true;
+        fixture.Repository.Applications.AddRange(
+        [
+            CreateStoredApplication(
+                "APP-2026-0001",
+                ApplicationFixture.Now,
+                ApplicationStatus.Submitted),
+            CreateStoredApplication(
+                "APP-2026-0002",
+                ApplicationFixture.Now,
+                ApplicationStatus.Approved),
+            CreateStoredApplication(
+                "APP-2026-0003",
+                ApplicationFixture.Now,
+                ApplicationStatus.Rejected),
+            CreateStoredApplication(
+                "APP-2026-0004",
+                ApplicationFixture.Now,
+                ApplicationStatus.Underwriting),
+            deleted
+        ]);
+
+        var summary = await fixture.Service.GetSummaryAsync(CancellationToken.None);
+
+        Assert.Equal(4, summary.TotalCount);
+        Assert.Equal(1, summary.ApprovedCount);
+        Assert.Equal(1, summary.SubmittedCount);
+        Assert.Equal(1, summary.RejectedCount);
+    }
+
+    [Fact]
     public async Task GetByIdAsync_returns_application_details()
     {
         var fixture = new ApplicationFixture();
@@ -197,6 +237,7 @@ public sealed class ApplicationServiceTests
         fixture.Repository.Applications.Add(stored);
         var updatedBy = Guid.NewGuid();
 
+        var before = DateTimeOffset.UtcNow;
         var result = await fixture.Service.UpdateAsync(
             stored.Id,
             new UpdateInsuranceApplicationRequest
@@ -208,13 +249,14 @@ public sealed class ApplicationServiceTests
             },
             updatedBy,
             CancellationToken.None);
+        var after = DateTimeOffset.UtcNow;
 
         Assert.Equal("APP-2026-0099", stored.ApplicationNumber);
         Assert.Equal("Bob Lim", stored.CustomerName);
         Assert.Equal("HEALTH-02", stored.ProductCode);
         Assert.Equal(2500.75m, stored.Premium);
         Assert.Equal(updatedBy, stored.UpdatedBy);
-        Assert.Equal(ApplicationFixture.Now, stored.UpdatedAt);
+        Assert.InRange(stored.UpdatedAt!.Value, before, after);
         Assert.Equal("APP-2026-0099", result.ApplicationNumber);
         Assert.Equal("Bob Lim", result.CustomerName);
     }
@@ -378,11 +420,13 @@ public sealed class ApplicationServiceTests
         fixture.Repository.Applications.Add(stored);
         var deletedBy = Guid.NewGuid();
 
+        var before = DateTimeOffset.UtcNow;
         await fixture.Service.DeleteAsync(stored.Id, deletedBy, CancellationToken.None);
+        var after = DateTimeOffset.UtcNow;
 
         Assert.True(stored.IsDeleted);
         Assert.Equal(deletedBy, stored.UpdatedBy);
-        Assert.Equal(ApplicationFixture.Now, stored.UpdatedAt);
+        Assert.InRange(stored.UpdatedAt!.Value, before, after);
         var page = await fixture.Service.GetAllAsync(
             new GetInsuranceApplicationsQuery(),
             CancellationToken.None);
@@ -448,13 +492,8 @@ public sealed class ApplicationServiceTests
 
         public ApplicationFixture()
         {
-            Service = new ApplicationService(Repository, new FixedTimeProvider(Now));
+            Service = new ApplicationService(Repository);
         }
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class InMemoryApplicationRepository : IApplicationRepository
@@ -514,6 +553,16 @@ public sealed class ApplicationServiceTests
                 .ToArray();
 
             return Task.FromResult<(IReadOnlyList<InsuranceApplication>, int)>((items, totalCount));
+        }
+
+        public Task<ApplicationSummaryDto> GetSummaryAsync(CancellationToken cancellationToken)
+        {
+            var active = Applications.Where(application => !application.IsDeleted).ToArray();
+            return Task.FromResult(new ApplicationSummaryDto(
+                active.Length,
+                active.Count(application => application.Status == ApplicationStatus.Approved),
+                active.Count(application => application.Status == ApplicationStatus.Submitted),
+                active.Count(application => application.Status == ApplicationStatus.Rejected)));
         }
     }
 }

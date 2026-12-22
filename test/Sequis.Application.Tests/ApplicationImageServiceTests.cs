@@ -17,6 +17,7 @@ public sealed class ApplicationImageServiceTests
         var uploadedBy = Guid.NewGuid();
         byte[] content = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46];
 
+        var before = DateTimeOffset.UtcNow;
         var result = await fixture.Service.UploadImageAsync(
             application.Id,
             new UploadApplicationImageRequest
@@ -26,6 +27,7 @@ public sealed class ApplicationImageServiceTests
             },
             uploadedBy,
             CancellationToken.None);
+        var after = DateTimeOffset.UtcNow;
 
         var image = Assert.Single(fixture.ImageRepository.Images);
         Assert.Equal("photo.jpg", image.FileName);
@@ -34,7 +36,7 @@ public sealed class ApplicationImageServiceTests
         Assert.Equal(content, image.Content);
         Assert.Equal(application.Id, image.ApplicationId);
         Assert.Equal(uploadedBy, image.CreatedBy);
-        Assert.Equal(ImageFixture.Now, image.CreatedAt);
+        Assert.InRange(image.CreatedAt, before, after);
         Assert.Equal(image.Id, result.Id);
         Assert.Equal("photo.jpg", result.FileName);
         Assert.Equal("image/jpeg", result.ContentType);
@@ -92,10 +94,13 @@ public sealed class ApplicationImageServiceTests
     [Fact]
     public async Task UploadImageAsync_rejects_image_exceeding_maximum_size()
     {
-        var fixture = new ImageFixture(maxImageSizeBytes: 4);
+        var fixture = new ImageFixture();
         var application = CreateStoredApplication();
         fixture.ApplicationRepository.Applications.Add(application);
-        byte[] content = [0xFF, 0xD8, 0xFF, 0xE0, 0x00];
+        var content = new byte[ApplicationImageService.MaxImageSizeBytes + 1];
+        content[0] = 0xFF;
+        content[1] = 0xD8;
+        content[2] = 0xFF;
 
         await Assert.ThrowsAsync<ImageTooLargeException>(() =>
             fixture.Service.UploadImageAsync(
@@ -286,20 +291,10 @@ public sealed class ApplicationImageServiceTests
         public InMemoryApplicationImageRepository ImageRepository { get; } = new();
         public ApplicationImageService Service { get; }
 
-        public ImageFixture(
-            long maxImageSizeBytes = ApplicationImageService.DefaultMaxImageSizeBytes)
+        public ImageFixture()
         {
-            Service = new ApplicationImageService(
-                ApplicationRepository,
-                ImageRepository,
-                new FixedTimeProvider(Now),
-                maxImageSizeBytes);
+            Service = new ApplicationImageService(ApplicationRepository, ImageRepository);
         }
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class InMemoryApplicationRepository : IApplicationRepository
@@ -335,6 +330,9 @@ public sealed class ApplicationImageServiceTests
             bool sortDescending,
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task<ApplicationSummaryDto> GetSummaryAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class InMemoryApplicationImageRepository : IApplicationImageRepository
@@ -349,14 +347,21 @@ public sealed class ApplicationImageServiceTests
             return Task.CompletedTask;
         }
 
-        public Task<IReadOnlyList<ApplicationImage>> GetByApplicationIdAsync(
+        public Task<IReadOnlyList<ApplicationImageDto>> GetByApplicationIdAsync(
             Guid applicationId,
             CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<ApplicationImage>>(
+            Task.FromResult<IReadOnlyList<ApplicationImageDto>>(
                 Images
                     .Where(image => image.ApplicationId == applicationId)
                     .OrderBy(image => image.CreatedAt)
                     .ThenBy(image => image.Id)
+                    .Select(image => new ApplicationImageDto(
+                        image.Id,
+                        image.ApplicationId,
+                        image.FileName,
+                        image.ContentType,
+                        image.FileSize,
+                        image.CreatedAt.ToUniversalTime()))
                     .ToArray());
 
         public Task<ApplicationImage?> FindByIdAsync(
@@ -364,12 +369,18 @@ public sealed class ApplicationImageServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult(Images.SingleOrDefault(image => image.Id == imageId));
 
-        public Task DeleteAsync(
-            ApplicationImage image,
+        public Task<bool> DeleteAsync(
+            Guid imageId,
             CancellationToken cancellationToken)
         {
+            var image = Images.SingleOrDefault(item => item.Id == imageId);
+            if (image is null)
+            {
+                return Task.FromResult(false);
+            }
+
             Images.Remove(image);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
     }
 }

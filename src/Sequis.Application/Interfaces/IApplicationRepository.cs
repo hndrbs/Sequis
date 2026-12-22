@@ -1,3 +1,4 @@
+using Sequis.Application.Dto;
 using Sequis.Domain;
 
 namespace Sequis.Application.Interfaces;
@@ -27,4 +28,6 @@ public interface IApplicationRepository
         ApplicationStatus? status,
         bool sortDescending,
         CancellationToken cancellationToken);
+
+    Task<ApplicationSummaryDto> GetSummaryAsync(CancellationToken cancellationToken);
 }

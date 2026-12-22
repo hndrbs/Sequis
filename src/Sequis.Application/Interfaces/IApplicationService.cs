@@ -13,6 +13,8 @@ public interface IApplicationService
         GetInsuranceApplicationsQuery query,
         CancellationToken cancellationToken);
 
+    Task<ApplicationSummaryDto> GetSummaryAsync(CancellationToken cancellationToken);
+
     Task<InsuranceApplicationDto> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken);

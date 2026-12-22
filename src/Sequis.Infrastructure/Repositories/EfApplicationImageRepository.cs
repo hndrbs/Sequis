@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Sequis.Application.Dto;
 using Sequis.Application.Interfaces;
 using Sequis.Domain;
 using Sequis.Infrastructure.Persistence;
@@ -15,7 +16,7 @@ public sealed class EfApplicationImageRepository(SequisDbContext context) : IApp
         await context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<ApplicationImage>> GetByApplicationIdAsync(
+    public async Task<IReadOnlyList<ApplicationImageDto>> GetByApplicationIdAsync(
         Guid applicationId,
         CancellationToken cancellationToken) =>
         await context.ApplicationImages
@@ -23,6 +24,13 @@ public sealed class EfApplicationImageRepository(SequisDbContext context) : IApp
             .Where(image => image.ApplicationId == applicationId)
             .OrderBy(image => image.CreatedAt)
             .ThenBy(image => image.Id)
+            .Select(image => new ApplicationImageDto(
+                image.Id,
+                image.ApplicationId,
+                image.FileName,
+                image.ContentType,
+                image.FileSize,
+                image.CreatedAt.ToUniversalTime()))
             .ToListAsync(cancellationToken);
 
     public Task<ApplicationImage?> FindByIdAsync(
@@ -34,11 +42,15 @@ public sealed class EfApplicationImageRepository(SequisDbContext context) : IApp
                 image => image.Id == imageId && !image.Application.IsDeleted,
                 cancellationToken);
 
-    public async Task DeleteAsync(
-        ApplicationImage image,
+    public async Task<bool> DeleteAsync(
+        Guid imageId,
         CancellationToken cancellationToken)
     {
-        context.ApplicationImages.Remove(image);
-        await context.SaveChangesAsync(cancellationToken);
+        var deletedCount = await context.ApplicationImages
+            .Where(image => image.Id == imageId
+                && context.InsuranceApplications.Any(application =>
+                    application.Id == image.ApplicationId && !application.IsDeleted))
+            .ExecuteDeleteAsync(cancellationToken);
+        return deletedCount > 0;
     }
 }

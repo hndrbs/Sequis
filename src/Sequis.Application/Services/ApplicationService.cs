@@ -5,13 +5,8 @@ using Sequis.Domain;
 
 namespace Sequis.Application.Services;
 
-public sealed class ApplicationService(
-    IApplicationRepository repository,
-    TimeProvider timeProvider,
-    PaginationOptions? paginationOptions = null) : IApplicationService
+public sealed class ApplicationService(IApplicationRepository repository) : IApplicationService
 {
-    private readonly PaginationOptions _paginationOptions = paginationOptions ?? new PaginationOptions();
-
     public async Task<InsuranceApplicationDto> CreateAsync(
         CreateInsuranceApplicationRequest request,
         Guid createdBy,
@@ -32,7 +27,7 @@ public sealed class ApplicationService(
             ProductCode = request.ProductCode.Trim(),
             Premium = request.Premium,
             CreatedBy = createdBy,
-            CreatedAt = timeProvider.GetUtcNow()
+            CreatedAt = DateTimeOffset.UtcNow
         };
 
         await repository.AddApplicationAsync(application, cancellationToken);
@@ -45,7 +40,7 @@ public sealed class ApplicationService(
         CancellationToken cancellationToken)
     {
         var page = query.Page;
-        var pageSize = query.GetPageSize(_paginationOptions.DefaultPageSize);
+        var pageSize = query.GetPageSize();
         var sortDescending = query.Sort == ApplicationSort.CreatedAtDesc;
         var sort = sortDescending
             ? "createdAt desc"
@@ -71,6 +66,9 @@ public sealed class ApplicationService(
                 query.Status?.ToString(),
                 sort));
     }
+
+    public Task<ApplicationSummaryDto> GetSummaryAsync(CancellationToken cancellationToken) =>
+        repository.GetSummaryAsync(cancellationToken);
 
     public async Task<InsuranceApplicationDto> GetByIdAsync(
         Guid id,
@@ -109,7 +107,7 @@ public sealed class ApplicationService(
         application.ProductCode = request.ProductCode.Trim();
         application.Premium = request.Premium;
         application.UpdatedBy = updatedBy;
-        application.UpdatedAt = timeProvider.GetUtcNow();
+        application.UpdatedAt = DateTimeOffset.UtcNow;
 
         await repository.UpdateAsync(application, cancellationToken);
         return ToDto(application);
@@ -125,7 +123,7 @@ public sealed class ApplicationService(
 
         application.IsDeleted = true;
         application.UpdatedBy = deletedBy;
-        application.UpdatedAt = timeProvider.GetUtcNow();
+        application.UpdatedAt = DateTimeOffset.UtcNow;
         await repository.UpdateAsync(application, cancellationToken);
     }
 

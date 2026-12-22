@@ -52,6 +52,15 @@ To apply migrations manually instead of on startup:
 dotnet ef database update --project src/Sequis.Infrastructure
 ```
 
+## Logging
+
+Serilog writes to the console and to daily rolling files (`sequis-YYYYMMDD.log`), keeping 7 files with a 10 MB size limit per file.
+
+- Local `dotnet run`: `src/Sequis.Api/logs/`
+- Docker Compose: host `./logs` mounted to `/app/logs`
+
+Set `HOST_UID` and `HOST_GID` in `.env` for Docker Compose if your host user IDs are not `1000`.
+
 ## Configuration
 
 Required variables:
@@ -70,24 +79,23 @@ Common optional variables:
 | `Jwt__AccessTokenMinutes` | `5` | Access token lifetime. |
 | `Jwt__RefreshTokenDays` | `7` | Refresh token lifetime. |
 | `Database__MigrateOnStartup` | `false` | Run migrations on startup. Compose defaults this to `true`. |
-| `Uploads__ImageMaxFileSizeBytes` | `5242880` | Maximum image upload size. |
-| `Pagination__DefaultPageSize` | `10` | Default page size. |
-| `Pagination__MaxPageSize` | `100` | Maximum page size. |
 | `RateLimiting__Auth__PermitLimit` | `10` | Auth requests allowed per window. |
 | `RateLimiting__Auth__WindowSeconds` | `60` | Auth rate-limit window. |
 | `RateLimiting__User__PermitLimit` | `60` | Authenticated user requests allowed per window. |
 | `RateLimiting__User__WindowSeconds` | `60` | User rate-limit window. |
+| `Cors__AllowedOrigins` | `*` | Allowed CORS origins, comma-separated. Use `*` to allow any origin. |
 | `ASPNETCORE_ENVIRONMENT` | `Development` | Set to `Production` to disable Swagger. |
 
 ## API Endpoints
 
 - `POST /api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`
 - `GET /api/applications`, `POST /api/applications`
+- `GET /api/applications/summary` returns `totalCount`, `approvedCount`, `submittedCount`, and `rejectedCount`
 - `GET /api/applications/{id}`, `PUT /api/applications/{id}`, `DELETE /api/applications/{id}`
 - `GET /api/applications/{id}/images`, `POST /api/applications/{id}/images`
 - `GET /api/images/{imageId}`, `DELETE /api/images/{imageId}`
 
-All endpoints except `/api/auth/*` require `Authorization: Bearer <accessToken>`. Images must be JPEG or PNG and fit within the configured upload limit. Errors use RFC 7807 problem details.
+All endpoints except `/api/auth/*` require `Authorization: Bearer <accessToken>`. Images must be JPEG or PNG and must not exceed 5 MB. Errors use RFC 7807 problem details.
 
 ## Tests
 

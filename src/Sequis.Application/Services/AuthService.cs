@@ -8,8 +8,7 @@ namespace Sequis.Application.Services;
 public sealed class AuthService(
     IAuthRepository repository,
     IPasswordService passwords,
-    ITokenService tokens,
-    TimeProvider timeProvider) : IAuthService
+    ITokenService tokens) : IAuthService
 {
     public async Task<RegisteredUser> RegisterAsync(
         string userName,
@@ -28,7 +27,7 @@ public sealed class AuthService(
             Id = Guid.NewGuid(),
             UserName = trimmedUserName,
             PasswordHash = string.Empty,
-            CreatedAt = timeProvider.GetUtcNow()
+            CreatedAt = DateTimeOffset.UtcNow
         };
         user.PasswordHash = passwords.Hash(user, password);
 
@@ -48,7 +47,7 @@ public sealed class AuthService(
             throw new InvalidCredentialsException();
         }
 
-        return await CreateSessionAsync(user, timeProvider.GetUtcNow(), cancellationToken);
+        return await CreateSessionAsync(user, DateTimeOffset.UtcNow, cancellationToken);
     }
 
     public async Task<AuthTokens> RefreshAsync(
@@ -60,7 +59,7 @@ public sealed class AuthService(
             throw new InvalidRefreshTokenException();
         }
 
-        var now = timeProvider.GetUtcNow();
+        var now = DateTimeOffset.UtcNow;
         var currentTokenHash = tokens.HashRefreshToken(refreshToken);
         var current = await repository.FindRefreshTokenAsync(currentTokenHash, cancellationToken);
 
@@ -118,7 +117,7 @@ public sealed class AuthService(
 
         await repository.RevokeRefreshTokenAsync(
             tokens.HashRefreshToken(refreshToken),
-            timeProvider.GetUtcNow(),
+            DateTimeOffset.UtcNow,
             cancellationToken);
     }
 

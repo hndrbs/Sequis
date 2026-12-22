@@ -4,7 +4,7 @@ using Sequis.Domain;
 
 namespace Sequis.Infrastructure.Services;
 
-public sealed class AspNetPasswordService : IPasswordService
+public sealed class PasswordService : IPasswordService
 {
     private readonly PasswordHasher<User> _passwordHasher = new();
 

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Sequis.Application.Dto;
 using Sequis.Application.Exceptions;
 using Sequis.Application.Interfaces;
 using Sequis.Domain;
@@ -78,13 +79,31 @@ public sealed class EfApplicationRepository(SequisDbContext context) : IApplicat
         var totalCount = await query.CountAsync(cancellationToken);
         var ordered = sortDescending
             ? query.OrderByDescending(application => application.CreatedAt)
-            : query.OrderBy(application => application.CreatedAt);
+                .ThenByDescending(application => application.Id)
+            : query.OrderBy(application => application.CreatedAt)
+                .ThenBy(application => application.Id);
         var items = await ordered
-            .ThenBy(application => application.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);
+    }
+
+    public async Task<ApplicationSummaryDto> GetSummaryAsync(
+        CancellationToken cancellationToken)
+    {
+        var counts = await context.InsuranceApplications
+            .AsNoTracking()
+            .Where(application => !application.IsDeleted)
+            .GroupBy(application => application.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(item => item.Status, item => item.Count, cancellationToken);
+
+        return new ApplicationSummaryDto(
+            counts.Values.Sum(),
+            counts.GetValueOrDefault(ApplicationStatus.Approved),
+            counts.GetValueOrDefault(ApplicationStatus.Submitted),
+            counts.GetValueOrDefault(ApplicationStatus.Rejected));
     }
 }
